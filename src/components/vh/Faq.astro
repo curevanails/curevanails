@@ -1,0 +1,64 @@
+---
+/**
+ * Faq — approved answers only, as native <details> (works with scripting
+ * off, keyboard built in), plus FAQPage data for exactly those entries.
+ * Renders nothing while none are approved. Styles: src/styles/home-live.css.
+ */
+import { approvedFaq } from "../../data/faq";
+
+interface Props {
+	/** The section's ground; omit for the page's own. */
+	ground?: "light" | "olive";
+}
+const { ground } = Astro.props;
+const items = approvedFaq();
+
+const ld = {
+	"@context": "https://schema.org",
+	"@type": "FAQPage",
+	mainEntity: items.map((f) => ({
+		"@type": "Question",
+		name: f.q,
+		acceptedAnswer: { "@type": "Answer", text: f.a },
+	})),
+};
+const json = JSON.stringify(ld).replace(/</g, "\\u003c");
+/* Under three approved entries a full accordion section is mostly air: show
+   the answers outright, in a compact block. */
+const compact = items.length < 3;
+const cls = ["sec", ground === "light" && "on-light", ground === "olive" && "on-olive"].filter(Boolean).join(" ");
+---
+{items.length > 0 && compact && (
+	<section class="sec faq-mini-sec" id="faq" aria-labelledby="faqH">
+		<div class="wrap">
+			<h2 class="h-sm faq-mini-h" id="faqH">Quick answers</h2>
+			<dl class="faq-mini">
+				{items.map((f) => (
+					<div class="faq-mini-row">
+						<dt>{f.q}</dt>
+						<dd>{f.a}</dd>
+					</div>
+				))}
+			</dl>
+		</div>
+		<script type="application/ld+json" is:inline set:html={json} />
+	</section>
+)}
+{items.length >= 3 && (
+	<section class={cls} id="faq" aria-labelledby="faqH">
+		<div class="wrap faq">
+			<div class="head">
+				<h2 class="h-lg" id="faqH" data-r>Questions, <em>answered.</em></h2>
+			</div>
+			<div class="faq-list" data-r="fade">
+				{items.map((f) => (
+					<details class="faq-item">
+						<summary>{f.q}</summary>
+						<p class="faq-a">{f.a}</p>
+					</details>
+				))}
+			</div>
+		</div>
+		<script type="application/ld+json" is:inline set:html={json} />
+	</section>
+)}

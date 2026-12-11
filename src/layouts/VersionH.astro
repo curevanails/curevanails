@@ -23,10 +23,15 @@
  */
 import "../styles/version-h.css";
 import "../styles/version-h-mobile.css";
+import "../styles/rhythm.css";
+import "../styles/polish.css";
 import runtimeUrl from "../../design/version-h/js/runtime.js?url";
 import CursorGround from "../components/vh/CursorGround.astro";
+import MenuInert from "../components/vh/MenuInert.astro";
 import Seo from "../components/vh/Seo.astro";
-import { OPENING_SEASON } from "../data/opening";
+import { OPENING_SEASON, OPENING_DAY } from "../data/opening";
+import { STUDIO, studioAddressLines, studioEmail, studioInstagram } from "../data/studio";
+import { ENABLED } from "../data/flags";
 
 interface Props {
 	title: string;
@@ -49,7 +54,7 @@ interface Props {
 
 const {
 	title,
-	description = "Cure Và — a waterless nail and skin care spa at Legacy Village, Sugar House UT. Opening Spring 2027.",
+	description = "Cure Và — a waterless nail and skin care spa at Legacy Village, Sugar House, UT. Opening Spring 2027.",
 	nav = "dark",
 	footer = true,
 	menu = true,
@@ -60,19 +65,46 @@ const {
 	noindex = false,
 } = Astro.props;
 
+/* The bar's one button. The waitlist is a guest's only action until booking
+   opens (PRODUCT.md, principle 1), so it is the chip everywhere except the
+   careers pages, where the visitor came to apply. Hiring keeps its own door
+   in the bar's links and in the footer. */
+const navCta = Astro.url.pathname.startsWith("/recruit")
+	? { href: "/recruit/apply", label: "Apply now" }
+	: {
+			// /getready, /waitlist and /preview-index carry the form themselves
+			href: ["/getready", "/waitlist", "/preview-index", "/home", ...(ENABLED.homeAsRoot ? ["/"] : [])].includes(Astro.url.pathname) ? "#waitlist" : ENABLED.homeAsRoot ? "/#waitlist" : "/coming-soon#waitlist",
+			label: "Join the waitlist",
+		};
+
+/* derived, not typed: a hard-coded year goes stale every January */
+const year = new Date().getFullYear();
+
 const fullTitle = title === "Cure Và" ? title : `${title} — Cure Và`;
 const navClass = nav === "paper" ? "nav nav--paper" : "nav";
 
 /* One list, read by both the bar and the panel — GUIDE.md's point that a
    section added to the page is added to the navigation in exactly one
    place. The bar shows the first three; the panel shows all of them. */
+const journalOn = ENABLED.journal;
 const NAV = [
 	{ href: "/coming-soon", label: "The studio" },
 	{ href: "/recruit", label: "Careers" },
 	{ href: "/recruit/apply", label: "Apply" },
-	{ href: "/posts", label: "Journal" },
+	...(journalOn ? [{ href: "/posts", label: "Journal" }] : []),
 	{ href: "/search", label: "Search" },
 ];
+
+/* Footer contact: every value comes from STUDIO; a null renders nothing. */
+const addressLines = studioAddressLines();
+const hello = studioEmail("hello");
+const careers = studioEmail("careers");
+const igProfile = studioInstagram();
+const socials = [
+	{ label: "Instagram", url: STUDIO.socials.instagram },
+	{ label: "TikTok", url: STUDIO.socials.tiktok },
+	{ label: "Facebook", url: STUDIO.socials.facebook },
+].filter((x): x is { label: string; url: string } => !!x.url);
 ---
 
 <!doctype html>
@@ -80,8 +112,8 @@ const NAV = [
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content={nav === "paper" ? "#F7F4EC" : "#0B1410"}>
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content={nav === "paper" ? "#F1ECE2" : "#E3DACA"}>
+<meta name="color-scheme" content="light">
 <title>{fullTitle}</title>
 <meta name="description" content={description}>
 <Seo title={fullTitle} description={description} image={ogImage}
@@ -93,6 +125,23 @@ const NAV = [
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Manrope:wght@300..800&display=swap">
 
+<script is:inline>
+  /* The curtain, once per session (2026-11 audit, P0): it locked the scroll
+     for ~1s on EVERY page view. A repeat view marks <html> before the body
+     parses; the script after #pre then removes it before runtime.js looks.
+     `pre-wait` / `pre-done` are the hooks page entrances start from — see
+     src/styles/polish.css. sessionStorage can throw (privacy modes): then
+     the curtain simply shows, as before. */
+  (function () {
+    var r = document.documentElement, K = 'cv-pre-seen';
+    try {
+      if (sessionStorage.getItem(K)) { r.classList.add('pre-skip', 'pre-done'); return; }
+      sessionStorage.setItem(K, '1');
+    } catch (e) {}
+    r.classList.add('pre-wait');
+  })();
+</script>
+
 <noscript><style>
   /* The reveals are opacity:0 until the runtime's observer adds `.in`. With
      scripting off nothing ever does, and every page would render as an empty
@@ -101,11 +150,24 @@ const NAV = [
      Costs nothing when scripts run: <noscript> is inert then. */
   [data-r]{opacity:1!important;transform:none!important;clip-path:none!important}
   #pre{display:none!important}
+  /* the burger only opens the panel with scripting on; without it the
+     button would be a dead control in the bar (the footer carries the links) */
+  #burger{display:none!important}
+  /* the founder quote reveals word by word with scripting on */
+  .quote w{opacity:1!important}
 </style></noscript>
+
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
 
 <slot name="head" />
 </head>
 <body>
+
+<!-- first stop for a keyboard: past the bar and the menu, straight to the page -->
+<a class="skip" href="#top">Skip to content</a>
 
 <!-- ══ preloader ══════════════════════════════════════════════════════
      Hides itself in CSS at 2.4s whether or not the script runs, so a
@@ -120,6 +182,25 @@ const NAV = [
     <div class="pre-sub">Nail therapy · Sugar House</div>
   </div>
 </div>
+<script is:inline>
+  /* Straight after #pre, before runtime.js: on a repeat view the curtain is
+     REMOVED, not just hidden, so the runtime finds no #pre and never locks
+     the scroll (the move /coming-soon makes for its dialog). Otherwise mark
+     `pre-done` when the runtime starts the lift (#pre.gone), at once under
+     reduced motion (the runtime removes it unseen), and at 2.4s regardless,
+     when 04-motion.css lifts it by itself. */
+  (function () {
+    var r = document.documentElement, pre = document.getElementById('pre');
+    function done() { r.classList.remove('pre-wait'); r.classList.add('pre-done'); }
+    if (!pre) return done();
+    if (r.classList.contains('pre-skip')) { pre.parentNode.removeChild(pre); return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+    new MutationObserver(function (m, o) {
+      if (pre.classList.contains('gone')) { o.disconnect(); done(); }
+    }).observe(pre, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(done, 2400);
+  })();
+</script>
 
 <div id="grain" aria-hidden="true"></div>
 {prog && <div id="prog" aria-hidden="true"></div>}
@@ -137,7 +218,7 @@ const NAV = [
           <li><a href={item.href} aria-current={current === item.href ? "page" : undefined}>{item.label}</a></li>
         ))}
       </ul>
-      <a class="btn cta" href="/recruit/apply" data-mag>Apply now</a>
+      <a class="btn cta" href={navCta.href} data-mag>{navCta.label}</a>
       {menu && (
         <button class="burger" id="burger" type="button" aria-expanded="false"
           aria-controls="menuPanel"><span class="lbl">Menu</span>
@@ -148,7 +229,7 @@ const NAV = [
 )}
 
 {menu && (
-  <div id="menuPanel" aria-hidden="true">
+  <div id="menuPanel" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true" inert>
     <div></div>
     <div class="mp-in">
       <nav aria-label="Sections">
@@ -164,20 +245,20 @@ const NAV = [
           decoding="async" loading="lazy" alt="Two hands resting, nails bare and shaped"></div>
         <div class="mp-meta">
           <div><b>Opening</b>{OPENING_SEASON}</div>
-          <div><b>Where</b>Legacy Village, Sugar House UT</div>
-          <div><b>Call</b><a href="tel:+18014253581">+1 801 425 3581</a></div>
+          <div><b>Where</b>{STUDIO.address.venue}, {STUDIO.address.neighbourhood}, {STUDIO.address.region}</div>
+          <div><b>Call</b><a href={`tel:${STUDIO.phone.e164}`}>{STUDIO.phone.display}</a></div>
         </div>
       </div>
     </div>
   </div>
 )}
 
-<main id="top">
+<main id="top" tabindex="-1">
   <slot />
 </main>
 
 {footer && (
-  <footer class="foot">
+  <footer class="foot on-olive">
     <div class="wrap">
       <div class="foot-grid">
         <div>
@@ -187,30 +268,39 @@ const NAV = [
             care, rooted in natural care and zero-gravity comfort.</p>
         </div>
         <div>
-          <h4>Studio</h4>
-          <address>Legacy Village<br>Sugar House, UT<br>
-            <a href="tel:+18014253581">+1 801 425 3581</a><br>
-            Mon–Sat, 9:00 AM – 7:00 PM</address>
+          <h2 class="foot-h">Studio</h2>
+          <address>{addressLines.map((line) => (<Fragment>{line}<br></Fragment>))}
+            {hello && (<Fragment><a href={`mailto:${hello}`}>{hello}</a><br></Fragment>)}
+            Hours from {OPENING_DAY}:<br>Mon–Sat, 9:00 AM – 7:00 PM</address>
         </div>
         <div>
-          <h4>Explore</h4>
+          <h2 class="foot-h">Explore</h2>
           <ul>
             <li><a href="/recruit">Careers</a></li>
             <li><a href="/recruit/apply">Apply</a></li>
-            <li><a href="/posts">Journal</a></li>
+            {journalOn && <li><a href="/posts">Journal</a></li>}
             <li><a href="/search">Search</a></li>
           </ul>
         </div>
         <div>
-          <h4>Contact</h4>
+          <h2 class="foot-h">Contact</h2>
           <ul>
-            <li><a href="mailto:hello@cureva.co">hello@cureva.co</a></li>
-            <li><a href="mailto:careers@cureva.co">careers@cureva.co</a></li>
+            <li><a href={`tel:${STUDIO.phone.e164}`}>{STUDIO.phone.display}</a></li>
+            {hello && <li><a href={`mailto:${hello}`}>{hello}</a></li>}
+            {careers && <li><a href={`mailto:${careers}`}>{careers}</a></li>}
+            {socials.map((item) => (
+              <li>{item.label === "Instagram" && igProfile ? (
+            <a class="foot-ig" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Cure Và on Instagram, ${igProfile.handle}`}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/></svg>{igProfile.handle}</a>
+            ) : (
+            <a href={item.url} target="_blank" rel="noopener noreferrer">{item.label}</a>
+            )}</li>
+            ))}
           </ul>
           {/* the inline size is deliberate: `.foot a` is (0,1,1) and beats
               `.btn--sm` at (0,1,0). See design/version-h/DESIGN-SYSTEM.md §5. */}
           <p style="margin-top:1rem"><a class="btn btn--outline btn--sm" href="/recruit/apply" data-mag
-            style="font-size:.74rem;padding:.85em 1.3em">Apply now</a></p>
+            style="font-size:.74rem;padding:.85em 1.3em;min-height:44px;display:inline-flex;align-items:center">Apply now</a></p>
         </div>
       </div>
 
@@ -219,16 +309,26 @@ const NAV = [
       </div>
 
       <div class="foot-legal">
-        <div class="l"><span>© 2027 Cure Và. All rights reserved.</span></div>
-        <div class="l"><a href="/posts">Journal</a><a href="/search">Search</a>
-          <a href="/coming-soon">Opening</a></div>
+        <div class="l"><span>© {year} Cure Và. All rights reserved.</span></div>
+        <div class="l">{journalOn && <a href="/posts">Journal</a>}<a href="/search">Search</a>
+          <a href="/coming-soon">Opening</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
       </div>
     </div>
   </footer>
 )}
 
 <script src={runtimeUrl} is:inline></script>
+<script src="/js/track.js" defer></script>
 <CursorGround />
+<MenuInert />
 <slot name="body-end" />
 </body>
 </html>
+
+<style is:global>
+  /* B08: 44px tap areas for every footer link, at every width. The mobile
+     layer does this under 640px only; the desktop footer links were ~20px. */
+  .foot ul a,.foot address a,.foot-legal a{min-height:44px;display:inline-flex;align-items:center}
+  .foot-ig{gap:.45rem}
+  .foot-ig svg{flex:none}
+</style>

@@ -41,8 +41,8 @@ const maskedEmail = subscriber?.email ?? "";
 	<head>
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport" />
-		<meta name="theme-color" content="#0B1410" />
-		<meta name="color-scheme" content="dark" />
+		<meta name="theme-color" content="#E3DACA" />
+		<meta name="color-scheme" content="light" />
 		<meta name="robots" content="noindex, nofollow" />
 		<!-- The URL contains the secret unsubscribe token; never leak it in the
 		     Referer header of the Google Fonts (or any) sub-request. -->
@@ -57,27 +57,25 @@ const maskedEmail = subscriber?.email ?? "";
 	</head>
 	<body class="us-body">
 		<main class="card us-card">
+			<a class="us-mark" href="/coming-soon" aria-label="Cure Và — home"><span class="mark-ring" aria-hidden="true"></span><b>cure và</b></a>
 			{state === "invalid" && (
 				<>
-					<div class="icon">🔗</div>
-					<h1>Link not recognized</h1>
+					<h1>Link not <em>recognized</em></h1>
 					<p>This unsubscribe link is invalid or has expired. If you keep receiving emails, reply to one and we'll remove you.</p>
 				</>
 			)}
 
 			{state === "already" && (
 				<>
-					<div class="icon">✓</div>
-					<h1>You're unsubscribed</h1>
-					<p><span class="email">{maskedEmail}</span> is already off the CureVà list. No further emails will be sent.</p>
+					<h1>You&rsquo;re <em>unsubscribed</em></h1>
+					<p><span class="email">{maskedEmail}</span> is already off the Cure Và list. No further emails will be sent.</p>
 				</>
 			)}
 
 			{state === "confirm" && (
 				<>
-					<div class="icon">✉️</div>
-					<h1>Unsubscribe?</h1>
-					<p>Stop receiving CureVà waitlist emails at <span class="email">{maskedEmail}</span>?</p>
+					<h1>Unsubscribe <em>from the list?</em></h1>
+					<p>Stop receiving Cure Và waitlist emails at <span class="email">{maskedEmail}</span>?</p>
 					<div class="us-actions">
 						<form method="POST">
 							<button class="btn" type="submit">Yes, unsubscribe me</button>
@@ -91,9 +89,8 @@ const maskedEmail = subscriber?.email ?? "";
 
 			{state === "done" && (
 				<>
-					<div class="icon">👋</div>
-					<h1>You're unsubscribed</h1>
-					<p><span class="email">{maskedEmail}</span> has been removed from the CureVà list. We're sorry to see you go.</p>
+					<h1>You&rsquo;re <em>unsubscribed</em></h1>
+					<p><span class="email">{maskedEmail}</span> has been removed from the Cure Và list. We're sorry to see you go.</p>
 				</>
 			)}
 		</main>
@@ -115,8 +112,14 @@ const maskedEmail = subscriber?.email ?? "";
   padding:clamp(2rem,5vw,3rem);border-radius:var(--radius-lg);
   background:hsl(var(--card));color:hsl(var(--card-foreground));
   box-shadow:inset 0 0 0 1px var(--border-hairline-2),var(--sh-d)}
-.us-card .icon{font-size:2rem;line-height:1;margin-bottom:1.2rem}
+/* the wordmark, as a way back in — the emoji icons it replaces rendered in
+   each platform's own colours, outside the palette */
+.us-mark{display:inline-flex;align-items:center;gap:.6rem;margin-bottom:1.6rem;
+  text-decoration:none;color:hsl(var(--foreground));font-family:Fraunces,serif;font-size:1.15rem}
+.us-mark .mark-ring{position:relative;width:18px;height:18px;border-radius:50%;
+  box-shadow:inset 0 0 0 1.5px hsl(var(--accent))}
 .us-card h1{font-size:clamp(1.6rem,4vw,2.2rem);margin-bottom:.9rem}
+.us-card h1 em{font-style:italic;color:hsl(var(--accent))}
 .us-card p{font-size:.98rem;line-height:1.65;color:hsl(var(--muted-foreground))}
 .us-card .email{font-weight:700;color:hsl(var(--foreground));
   font-variant-numeric:tabular-nums}

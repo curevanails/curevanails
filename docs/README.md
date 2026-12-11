@@ -8,7 +8,7 @@ Start here to understand the system.
 2. [`RECRUIT.md`](RECRUIT.md) — the `/recruit/apply` Hiring-Form field contract.
 3. [`ADMIN.md`](ADMIN.md) — the recruit admin dashboard.
 4. [`EMAIL.md`](EMAIL.md) — AWS SES email infrastructure.
-5. [`TESTING.md`](TESTING.md) — Playwright E2E + the deploy pipeline.
+5. [`TESTING.md`](TESTING.md) — Playwright E2E, truth gates, accessibility, the deploy pipeline.
 6. [`DESIGN.md`](DESIGN.md) — the getready waitlist landing design.
 7. [`mail/`](mail/README.md) — the email system (dashboard at `/mail`, SES send,
    scheduled campaigns, SNS events, unsubscribe). Hosted on the `admin` Worker;

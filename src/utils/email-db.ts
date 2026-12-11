@@ -19,6 +19,8 @@
  * keep each domain internally consistent rather than rewrite history.)
  */
 
+import { OPENING } from "../data/opening";
+import { SERVICES } from "../data/menu";
 import { ensureWaitlistSchema } from "./waitlist-db";
 
 // ---- Email-subscription status (on `waitlist`) ----
@@ -127,14 +129,171 @@ export async function ensureEmailSchema(db: D1Database): Promise<void> {
 
 	await seedDefaultTemplates(db);
 	await ensureSystemTemplates(db);
+	if (!upgradeAttempted) {
+		upgradeAttempted = true;
+		try {
+			await upgradeKnownTemplates(db);
+		} catch (err) {
+			upgradeAttempted = false; // try again on the next check
+			console.error("email templates: R1 upgrade failed", err);
+		}
+	}
 }
+
+/** Once per isolate: the upgrade below is a cheap guarded UPDATE, not a per-request cost. */
+let upgradeAttempted = false;
 
 // ---- Default templates ----------------------------------------------------
 
-const UNSUB_FOOTER = `<p style="margin-top:32px;font-size:12px;color:#94a3b8;text-align:center">
-  You're receiving this because you joined the CureVà waitlist.
-  <a href="{{unsubscribe_url}}" style="color:#3a656e">Unsubscribe</a>.
-</p>`;
+/**
+ * Stone palette, the one place hex colours are allowed (HTML email cannot read
+ * CSS tokens). Same values as src/styles/palette-stone.css; the structure
+ * follows design/version-h/email/email-base.html.
+ */
+const STONE = {
+	ground: "#E3DACA",
+	card: "#F1ECE2",
+	text: "#2D2D2D",
+	secondary: "#58564F",
+	accent: "#555E4B",
+	rule: "#CFC4B1",
+} as const;
+
+const SERIF = "Georgia,'Times New Roman',serif";
+const SANS = "Arial,Helvetica,sans-serif";
+
+function esc(s: string): string {
+	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** "15 March 2027", from the one opening date in src/data/opening.ts. */
+const OPENING_LONG = new Intl.DateTimeFormat("en-GB", {
+	day: "numeric",
+	month: "long",
+	year: "numeric",
+	timeZone: "UTC",
+}).format(OPENING);
+
+const FROM_PRICE = Math.min(...SERVICES.map((s) => s.price));
+const SERVICE_NAMES = SERVICES.map((s) => esc(s.name));
+
+const P = `margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.6;color:${STONE.secondary}`;
+const LINK = `color:${STONE.accent};text-decoration:underline`;
+
+/** One paragraph in the house style. `body` is trusted HTML (may hold {{vars}}). */
+function para(body: string): string {
+	return `<p class="t-muted" style="${P}">${body}</p>`;
+}
+
+/**
+ * The shared shell for every R1 email: wordmark, card, footer. A single card on
+ * the Stone ground; no images, so it survives images-off. Everything that
+ * matters is inline; the <style> block is enhancement only.
+ */
+function emailShell(opts: {
+	preheader: string;
+	eyebrow: string;
+	headline: string;
+	body: string;
+	footer: string;
+}): string {
+	return `<style>
+@media only screen and (max-width:620px){.w-full{width:100%!important;max-width:100%!important}.px{padding-left:22px!important;padding-right:22px!important}}
+@media (prefers-color-scheme:dark){.body-bg{background:#0B1410!important}.card-bg{background:#111E17!important}.t-primary{color:#EFF3EA!important}.t-muted{color:#9FB3A5!important}.rule{border-color:#2F3833!important}.accent{color:#92C0A5!important}}
+</style>
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">${opts.preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="body-bg" style="background:${STONE.ground}">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" class="w-full" style="width:560px;max-width:560px">
+<tr><td class="px" style="padding:0 0 18px"><span class="t-primary" style="font-family:${SERIF};font-size:22px;line-height:1;letter-spacing:-.01em;color:${STONE.text}">Cure Và</span></td></tr>
+<tr><td class="card-bg px" style="background:${STONE.card};padding:36px 34px 30px">
+<p class="accent" style="margin:0 0 14px;font-family:${SANS};font-size:11px;line-height:1;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:${STONE.accent}">${opts.eyebrow}</p>
+<h1 class="t-primary" style="margin:0 0 18px;font-family:${SERIF};font-size:28px;line-height:1.2;font-weight:400;letter-spacing:-.01em;color:${STONE.text}">${opts.headline}</h1>
+${opts.body}
+</td></tr>
+<tr><td class="px" style="padding:20px 34px 0">
+<p class="t-muted" style="margin:0;font-family:${SANS};font-size:12px;line-height:1.6;color:${STONE.secondary}">${opts.footer}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>`;
+}
+
+const signOff = (greeting: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="rule" style="border-top:1px solid ${STONE.rule};padding-top:18px">
+<p class="t-muted" style="margin:0;font-family:${SANS};font-size:16px;line-height:1.6;color:${STONE.secondary}">${greeting}</p>
+<p class="t-primary" style="margin:0;font-family:${SERIF};font-size:18px;line-height:1.6;color:${STONE.text}">The Cure Và team</p>
+</td></tr></table>`;
+
+/** Variables the welcome renders; `ref_url`, `offer_line`, `postal_address` are optional. */
+export const WELCOME_VARIABLES = [
+	"first_name",
+	"unsubscribe_url",
+	"ref_url",
+	"offer_line",
+	"postal_address",
+];
+
+export const WELCOME_SUBJECT = "You're on the Cure Và list";
+
+export function buildWelcomeHtml(): string {
+	const names = `${SERVICE_NAMES.slice(0, -1).join(", ")} and ${SERVICE_NAMES[SERVICE_NAMES.length - 1]}`;
+	return emailShell({
+		preheader: `You're on the Cure Và list. We open on ${OPENING_LONG}.`,
+		eyebrow: "Waitlist confirmed",
+		headline: `{{#if first_name}}You're on the list, {{first_name}}.{{else}}You're on the list.{{/if}}`,
+		body: [
+			para(
+				`Cure Và is a beauty lounge in Sugar House, Salt Lake City. We offer four services, from $${FROM_PRICE}: ${names}.`,
+			),
+			para(`We open on ${OPENING_LONG} at Legacy Village, Sugar House.`),
+			`{{#if offer_line}}${para("{{offer_line}}")}{{/if}}`,
+			para(
+				"We'll write when booking opens to the waitlist, before it opens to everyone. Nothing to do until then.",
+			),
+			`{{#if ref_url}}${para(
+				`Know someone who would like Cure Và? Share your link: <a class="accent" href="{{ref_url}}" style="${LINK}">{{ref_url}}</a>`,
+			)}{{/if}}`,
+			signOff("See you soon,"),
+		].join("\n"),
+		footer: `You're receiving this because you joined the Cure Và waitlist. <a class="accent" href="{{unsubscribe_url}}" style="${LINK}">Unsubscribe</a>.{{#if postal_address}}<br />{{postal_address}}{{/if}}`,
+	});
+}
+
+export const RECRUIT_ACK_SUBJECT = "We've received your application — Cure Và";
+
+export function buildRecruitAckHtml(): string {
+	return emailShell({
+		preheader: "We've received your application to join the Cure Và team.",
+		eyebrow: "Cure Và · Careers",
+		headline: "Thank you, {{first_name}}.",
+		body: [
+			para(
+				"We've received your application{{#if positions}} for <strong>{{positions}}</strong>{{/if}}.",
+			),
+			para("We read every application. We'll reply as soon as interviews are scheduled."),
+			signOff("Warmly,"),
+		].join("\n"),
+		footer: "This confirms we received your application. Please don't reply to this message.",
+	});
+}
+
+export const RECRUIT_INTERVIEW_SUBJECT = "We'd like to meet you — Cure Và";
+
+export function buildRecruitInterviewHtml(): string {
+	return emailShell({
+		preheader: "We'd like to meet you. We'll be in touch to find a time.",
+		eyebrow: "Cure Và · Careers",
+		headline:
+			"{{#if first_name}}{{first_name}}, we'd like to meet you.{{else}}We'd like to meet you.{{/if}}",
+		body: [
+			para(
+				"Thank you for applying{{#if positions}} for <strong>{{positions}}</strong>{{/if}}. We'd like to meet you. We'll be in touch by phone or email to find a time.",
+			),
+			signOff("Warmly,"),
+		].join("\n"),
+		footer: "You're receiving this about your application to Cure Và.",
+	});
+}
 
 interface SeedTemplate {
 	id: string;
@@ -144,73 +303,16 @@ interface SeedTemplate {
 	variables: string[];
 }
 
+// tpl-opening and tpl-discount were retired in R1: they promised "priority
+// booking" and an "early-bird code", neither confirmed. Rows already in a
+// database are removed only by scripts/email-templates-r1.sql, never by code.
 const DEFAULT_TEMPLATES: SeedTemplate[] = [
 	{
 		id: "tpl-welcome",
 		name: "Welcome to the waitlist",
-		subject: "You're on the CureVà list ✨",
-		// `first_name` is optional — the waitlist form only collects email and
-		// phone today, so the greeting falls back to a name-free headline rather
-		// than the "Welcome, there." that `name`'s default produced.
-		variables: ["first_name", "unsubscribe_url"],
-		html: `<div style="margin:0;padding:0;background:#f0fbff">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0">You're on the CureVà waitlist — opening news and an early-bird perk are on the way.</div>
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f0fbff">
-    <tr><td align="center" style="padding:32px 16px">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px">
-        <tr><td style="padding:0 0 20px;text-align:center">
-          <span style="font-family:'DM Sans',Arial,sans-serif;font-size:20px;font-weight:700;letter-spacing:3px;color:#3a656e">CUREVÀ</span>
-        </td></tr>
-        <tr><td style="background:#ffffff;border:1px solid #dbeef3;border-radius:18px;padding:36px 32px;font-family:'DM Sans',Arial,sans-serif;color:#0d1e22">
-          <p style="margin:0 0 8px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#3a656e;font-weight:700">Waitlist confirmed</p>
-          <h1 style="margin:0 0 18px;font-size:27px;line-height:1.25;color:#0d1e22;font-weight:700">{{#if first_name}}You're on the list, {{first_name}}.{{else}}You're on the list.{{/if}}</h1>
-          <p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#41484a">Thank you for joining the CureVà waitlist. We're building a premium beauty &amp; wellness lounge around one idea: stillness.</p>
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;background:#f0fbff;border-radius:12px">
-            <tr><td style="padding:18px 20px;font-family:'DM Sans',Arial,sans-serif">
-              <p style="margin:0 0 10px;font-size:15px;line-height:1.5;color:#0d1e22"><span style="color:#3a656e">✦</span>&nbsp; Five Zero Gravity chairs</p>
-              <p style="margin:0 0 10px;font-size:15px;line-height:1.5;color:#0d1e22"><span style="color:#3a656e">✦</span>&nbsp; Pregnancy-safe formulas</p>
-              <p style="margin:0;font-size:15px;line-height:1.5;color:#0d1e22"><span style="color:#3a656e">✦</span>&nbsp; A space designed to lower your cortisol the moment you walk in</p>
-            </td></tr>
-          </table>
-          <p style="margin:0 0 6px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#3a656e;font-weight:700">What happens next</p>
-          <p style="margin:0 0 24px;font-size:16px;line-height:1.65;color:#41484a">We'll be in touch with opening news and an <strong style="color:#0d1e22">early-bird perk</strong> before our September 2026 launch. Nothing for you to do until then.</p>
-          <div style="border-top:1px solid #e8f4f7;padding-top:20px">
-            <p style="margin:0;font-size:16px;line-height:1.6;color:#41484a">See you soon,</p>
-            <p style="margin:0;font-size:16px;line-height:1.6;font-weight:700;color:#3a656e">The CureVà team</p>
-          </div>
-        </td></tr>
-        <tr><td style="padding:20px 8px 0;text-align:center;font-family:'DM Sans',Arial,sans-serif">
-          <p style="margin:0;font-size:12px;line-height:1.6;color:#8ba3a9">You're receiving this because you joined the CureVà waitlist.<br /><a href="{{unsubscribe_url}}" style="color:#3a656e">Unsubscribe</a></p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</div>`,
-	},
-	{
-		id: "tpl-opening",
-		name: "Opening announcement",
-		subject: "CureVà opens soon — your priority access",
-		variables: ["name", "unsubscribe_url"],
-		html: `<div style="font-family:'DM Sans',Arial,sans-serif;max-width:560px;margin:0 auto;padding:32px;color:#0d1e22">
-  <h1 style="color:#3a656e;font-size:28px">It's almost time, {{name}}.</h1>
-  <p style="font-size:16px;line-height:1.6">CureVà is opening its doors. As a waitlist member you get priority booking before we open to the public.</p>
-  <p style="font-size:16px;line-height:1.6">Watch this inbox — booking details are on the way.</p>
-  ${UNSUB_FOOTER}
-</div>`,
-	},
-	{
-		id: "tpl-discount",
-		name: "Discount code",
-		subject: "A little something for joining early 🎁",
-		variables: ["name", "discount_code", "unsubscribe_url"],
-		html: `<div style="font-family:'DM Sans',Arial,sans-serif;max-width:560px;margin:0 auto;padding:32px;color:#0d1e22">
-  <h1 style="color:#3a656e;font-size:28px">Thank you, {{name}}.</h1>
-  <p style="font-size:16px;line-height:1.6">Here's your early-bird code to use on your first visit:</p>
-  <p style="font-size:24px;font-weight:700;letter-spacing:2px;text-align:center;background:#dff1f7;color:#3a656e;padding:16px;border-radius:12px">{{discount_code}}</p>
-  <p style="font-size:14px;line-height:1.6;color:#41484a">Present it at checkout when CureVà opens.</p>
-  ${UNSUB_FOOTER}
-</div>`,
+		subject: WELCOME_SUBJECT,
+		variables: WELCOME_VARIABLES,
+		html: buildWelcomeHtml(),
 	},
 ];
 
@@ -265,7 +367,7 @@ const SYSTEM_TEMPLATES: SeedTemplate[] = [
 			"dashboard_url",
 		],
 		html: `<div style="font-family:'DM Sans',Arial,sans-serif;max-width:600px;margin:0 auto;padding:32px;color:#0d1e22;background:#f0fbff">
-  <p style="margin:0 0 4px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#3a656e;font-weight:600">CureVà · New application</p>
+  <p style="margin:0 0 4px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#3a656e;font-weight:600">Cure Và · New application</p>
   <h1 style="margin:0 0 4px;color:#0d1e22;font-size:26px">{{candidate_name}}</h1>
   <p style="margin:0 0 24px;font-size:16px;color:#3a656e;font-weight:600">{{positions}}</p>
   <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.5">
@@ -279,7 +381,7 @@ const SYSTEM_TEMPLATES: SeedTemplate[] = [
     {{#if applied_at}}<tr><td style="padding:8px 0;color:#6b7280">Applied</td><td style="padding:8px 0">{{applied_at}}</td></tr>{{/if}}
   </table>
   {{#if why_cureva}}<div style="margin-top:24px">
-    <p style="margin:0 0 6px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.5px">Why CureVà</p>
+    <p style="margin:0 0 6px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.5px">Why Cure Và</p>
     <blockquote style="margin:0;padding:14px 18px;border-left:3px solid #3a656e;background:#dff1f7;border-radius:8px;font-size:15px;line-height:1.6;color:#0d1e22">{{why_cureva}}</blockquote>
   </div>{{/if}}
   {{#if dashboard_url}}<p style="margin-top:28px">
@@ -291,19 +393,16 @@ const SYSTEM_TEMPLATES: SeedTemplate[] = [
 	{
 		id: "tpl-recruit-ack",
 		name: "Application received (candidate)",
-		subject: "We've received your application — CureVà",
+		subject: RECRUIT_ACK_SUBJECT,
 		variables: ["candidate_name", "first_name", "positions"],
-		html: `<div style="font-family:'DM Sans',Arial,sans-serif;max-width:560px;margin:0 auto;padding:32px;color:#0d1e22;background:#f0fbff">
-  <div style="background:#ffffff;border-radius:18px;padding:32px 30px;border:1px solid #dbeef3">
-    <p style="margin:0 0 6px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#3a656e;font-weight:600">CureVà · Careers</p>
-    <h1 style="margin:0 0 16px;color:#0d1e22;font-size:24px">Thank you, {{first_name}} 💛</h1>
-    <p style="margin:0 0 14px;font-size:16px;line-height:1.6">We've received your application{{#if positions}} for <strong>{{positions}}</strong>{{/if}} and we're genuinely glad you're interested in joining the CureVà team.</p>
-    <p style="margin:0 0 14px;font-size:16px;line-height:1.6">Our team will review it carefully and <strong>reach out to you soon</strong> about next steps. There's nothing you need to do in the meantime.</p>
-    <p style="margin:0 0 4px;font-size:16px;line-height:1.6">Warmly,</p>
-    <p style="margin:0;font-size:16px;line-height:1.6;font-weight:600;color:#3a656e">The CureVà team</p>
-  </div>
-  <p style="margin-top:18px;text-align:center;font-size:12px;color:#94a3b8">This is a confirmation that your application was received. Please don't reply to this message.</p>
-</div>`,
+		html: buildRecruitAckHtml(),
+	},
+	{
+		id: "tpl-recruit-interview",
+		name: "Interview invitation (candidate)",
+		subject: RECRUIT_INTERVIEW_SUBJECT,
+		variables: ["first_name", "positions"],
+		html: buildRecruitInterviewHtml(),
 	},
 ];
 
@@ -321,6 +420,57 @@ async function ensureSystemTemplates(db: D1Database): Promise<void> {
 				 VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`,
 			)
 			.bind(t.id, t.name, t.subject, t.html, JSON.stringify(t.variables), now, now)
+			.run();
+	}
+}
+
+// ---- R1 upgrade -----------------------------------------------------------
+
+/**
+ * Bring the two pre-R1 templates (old blue palette, "September 2026") up to the
+ * current brand (`ensureEmailSchema` calls it once per isolate). A template is replaced ONLY while its stored
+ * HTML still contains `September 2026` or `#f0fbff`, the fingerprints of the
+ * old seeds, so an operator-edited template is never overwritten. The subject
+ * follows only when it is still the old seeded subject.
+ *
+ * This function DELETES NOTHING. Retiring `tpl-opening` and `tpl-discount` is
+ * done by scripts/email-templates-r1.sql, which the owner runs once.
+ */
+export async function upgradeKnownTemplates(db: D1Database): Promise<void> {
+	const targets: Array<{
+		id: string;
+		subject: string;
+		oldSubjects: string[];
+		html: string;
+		variables: string[];
+	}> = [
+		{
+			id: "tpl-welcome",
+			subject: WELCOME_SUBJECT,
+			oldSubjects: ["You're on the CureVà list ✨"],
+			html: buildWelcomeHtml(),
+			variables: WELCOME_VARIABLES,
+		},
+		{
+			id: "tpl-recruit-ack",
+			subject: RECRUIT_ACK_SUBJECT,
+			oldSubjects: ["We've received your application — CureVà"],
+			html: buildRecruitAckHtml(),
+			variables: ["candidate_name", "first_name", "positions"],
+		},
+	];
+	const now = Date.now();
+	for (const t of targets) {
+		const old = t.oldSubjects[0];
+		await db
+			.prepare(
+				`UPDATE email_templates
+				    SET html = ?, variables = ?, updated_at = ?,
+				        subject = CASE WHEN subject = ? THEN ? ELSE subject END
+				  WHERE id = ?
+				    AND (html LIKE '%September 2026%' OR html LIKE '%#f0fbff%')`,
+			)
+			.bind(t.html, JSON.stringify(t.variables), now, old, t.subject, t.id)
 			.run();
 	}
 }

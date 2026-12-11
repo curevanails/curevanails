@@ -60,7 +60,7 @@ const emailItems = [
 	<div class="mb-2 flex items-center gap-3 px-6 py-5">
 		<div class="grid h-10 w-10 place-items-center rounded-xl bg-brand-500 text-lg font-bold text-white">C</div>
 		<div>
-			<p class="text-sm font-semibold leading-none text-gray-800 dark:text-white/90">CureVà Admin</p>
+			<p class="text-sm font-semibold leading-none text-gray-800 dark:text-white/90">Cure Và Admin</p>
 			<p class="mt-1 text-xs text-gray-500 dark:text-gray-500">Recruit, waitlist &amp; email</p>
 		</div>
 	</div>
@@ -75,6 +75,9 @@ const emailItems = [
 		</a>
 		<a href={nav.waitlist} class={`${linkBase} ${active === "waitlist" ? linkActive : linkInactive}`} aria-current={active === "waitlist" ? "page" : undefined}>
 			<span class="material-symbols-outlined text-xl">group</span>Waitlist
+		</a>
+		<a href={nav.analytics} class={`${linkBase} ${active === "analytics" ? linkActive : linkInactive}`} aria-current={active === "analytics" ? "page" : undefined}>
+			<span class="material-symbols-outlined text-xl">insights</span>Site analytics
 		</a>
 
 		<!-- Email: expandable group -->

@@ -108,6 +108,23 @@ staff can see at a glance who has actually been thanked.
 | Job application | `POST /api/recruit` | `tpl-recruit-ack` | The applicant filled in the optional email field | `job_applications.ack_email_sent_at` |
 | Waitlist signup | `POST /api/waitlist` | `tpl-welcome` | A new email joins — **or** an existing row still has `ack_email_sent_at IS NULL` | `waitlist.ack_email_sent_at` |
 
+Two more sends came with R1. The welcome (`tpl-welcome`) and the recruit
+acknowledgement (`tpl-recruit-ack`) were rebuilt in the Stone palette; the
+welcome can carry the member's `first_name`, an `offer_line` (from `OFFER`) and
+their `ref_url`, each only when present. `tpl-recruit-interview` is sent once
+when an application's status moves to `contacted` (`INTERVIEW_STATUS` in
+`src/utils/recruit-emails.ts`; there is no separate "interview" status yet) and
+the operator ticks the send box; it is stamped on
+`job_applications.interview_email_sent_at`. `FROM_NAME` is "Cure Và".
+
+`upgradeKnownTemplates` (`src/utils/email-db.ts`) replaces the stored bodies of
+`tpl-welcome` and `tpl-recruit-ack` when they still hold the old seed, leaves an
+operator-edited template alone, and **never deletes anything**. `tpl-opening`
+and `tpl-discount` (they promised priority booking and an early-bird code) are
+retired only by `scripts/email-templates-r1.sql`, which the owner runs once;
+its deletes are guarded (template unedited, no scheduled or sending campaign
+uses it).
+
 The waitlist retry rule is what keeps re-submissions from re-sending: once the
 stamp is set, joining again with the same address updates the row but sends
 nothing. Rows that predate this feature (or whose send failed) get the welcome

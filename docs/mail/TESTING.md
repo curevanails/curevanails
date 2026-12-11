@@ -52,6 +52,10 @@ key), so no event is ever folded into `email_logs`.
 
 ---
 
+> The main-site suite (`pnpm test:e2e`) now also covers waitlist signups, which
+> send their own `CF-Connecting-IP` per request to respect the 5 per 10 minutes
+> limit, and the truth and accessibility gates; see [`../TESTING.md`](../TESTING.md).
+
 ## 3. Layout
 
 | File | Covers |

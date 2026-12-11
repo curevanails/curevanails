@@ -20,3 +20,10 @@ data.db-wal
 /playwright-report
 /blob-report
 /playwright/.cache
+
+# local AI-tooling state and vendored third-party skills, not source (added 2026-12-11)
+.agents/skills/
+.hallmark/
+.impeccable/
+.taste-skill/
+.playwright-mcp/

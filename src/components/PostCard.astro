@@ -11,6 +11,8 @@ interface Props {
 	readingTime?: number;
 	tags?: Array<{ slug: string; label: string }>;
 	bylines?: ContentBylineCredit[];
+	/** The first card on a page is its likely LCP: load it eagerly, first. */
+	priority?: boolean;
 }
 
 const {
@@ -22,6 +24,7 @@ const {
 	readingTime,
 	tags,
 	bylines,
+	priority = false,
 } = Astro.props;
 
 const formattedDate = date
@@ -38,7 +41,11 @@ const formattedDate = date
 		{
 			featuredImage ? (
 				<div class="card-image">
-					<Image image={featuredImage} />
+					{priority ? (
+						<Image image={featuredImage} priority fetchpriority="high" />
+					) : (
+						<Image image={featuredImage} />
+					)}
 				</div>
 			) : (
 				<div class="card-placeholder" />

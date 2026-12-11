@@ -37,6 +37,7 @@ import {
 	statusOf,
 	telHref,
 } from "../../utils/recruit-format";
+import { INTERVIEW_STATUS, ensureInterviewColumn } from "../../utils/recruit-emails";
 import { adminNav } from "../../utils/admin-nav";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 
@@ -52,6 +53,7 @@ let loadError: string | null = null;
 
 try {
 	await ensureApplicationsSchema(db);
+	await ensureInterviewColumn(db);
 	const result = await db
 		.prepare("SELECT * FROM job_applications ORDER BY datetime(created_at) DESC")
 		.all<ApplicationRow>();
@@ -97,17 +99,17 @@ const FIELD_VALUE = "font-medium text-gray-700";
 		<style is:inline>
 			.row-hidden { display: none !important; }
 			/* flatpickr — TailAdmin brand theme */
-			.flatpickr-calendar { font-family: "Outfit", sans-serif; border-radius: 16px; border: 1px solid #e5e7eb; box-shadow: 0 16px 40px rgba(70,95,255,0.12); }
+			.flatpickr-calendar { font-family: "Outfit", sans-serif; border-radius: 16px; border: 1px solid #E3DACA; box-shadow: 0 16px 40px rgba(85,94,75,0.12); }
 			.flatpickr-day { border-radius: 9px; }
-			.flatpickr-day:hover, .flatpickr-day:focus { background: #ecf3ff; border-color: #ecf3ff; }
-			.flatpickr-day.today { border-color: #465fff; }
-			.flatpickr-day.selected, .flatpickr-day.selected:hover { background: #465fff; border-color: #465fff; color: #fff; }
+			.flatpickr-day:hover, .flatpickr-day:focus { background: #EEF0E9; border-color: #EEF0E9; }
+			.flatpickr-day.today { border-color: #6B7560; }
+			.flatpickr-day.selected, .flatpickr-day.selected:hover { background: #6B7560; border-color: #6B7560; color: #fff; }
 			.fp-cal {
 				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
 				background-repeat: no-repeat; background-position: right 10px center; padding-right: 34px !important; cursor: pointer;
 			}
-			.detail-row > td { background: #f9fafb; }
-			tbody.app-group:hover .app-main > td { background: #f9fafb; }
+			.detail-row > td { background: #F5F1E8; }
+			tbody.app-group:hover .app-main > td { background: #F5F1E8; }
 			.chev { transition: transform .18s ease; }
 			tbody.open .chev { transform: rotate(180deg); }
 		</style>
@@ -276,6 +278,11 @@ const FIELD_VALUE = "font-medium text-gray-700";
 														<option value={s} selected={s === st}>{STATUS_LABELS[s]}</option>
 													))}
 												</select>
+												<label class="mt-1.5 flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer" title={`Sent once, when the status moves to ${STATUS_LABELS[INTERVIEW_STATUS]}`}>
+													<input type="checkbox" class="js-interview-mail" checked />
+													Send interview email
+												</label>
+												<div class="js-mail-note mt-1 text-xs text-gray-500" role="status" aria-live="polite">{(app as { interview_email_sent_at?: string | null }).interview_email_sent_at ? "Interview email sent." : ""}</div>
 											</td>
 											<td class="px-5 py-3.5 align-middle text-right">
 												<span class="material-symbols-outlined chev text-gray-400">expand_more</span>
@@ -321,7 +328,7 @@ const FIELD_VALUE = "font-medium text-gray-700";
 														<div class="font-medium">{app.contact_consent ? <span class="text-emerald-600">Yes</span> : <span class="text-gray-500">No</span>}</div>
 													</div>
 													<div class="col-span-2 md:col-span-4">
-														<div class={`${FIELD_LABEL} mb-1`}>Why CURE VÀ?</div>
+														<div class={`${FIELD_LABEL} mb-1`}>Why Cure Và?</div>
 														<div class="text-sm text-gray-700 whitespace-pre-line max-w-[70ch]">{app.why_cureva || <span class="text-gray-400">—</span>}</div>
 													</div>
 													<div class="col-span-2 md:col-span-2">
@@ -497,12 +504,24 @@ const FIELD_VALUE = "font-medium text-gray-700";
 				const group = sel.closest("tbody");
 				if (group) group.dataset.status = status;
 				try {
+					const mailBox = sel.closest("td")?.querySelector(".js-interview-mail");
+					const note = sel.closest("td")?.querySelector(".js-mail-note");
 					const res = await fetch(updateHref, {
 						method: "POST",
 						headers: { "content-type": "application/json" },
-						body: JSON.stringify({ id, status }),
+						body: JSON.stringify({ id, status, send_interview_email: !!(mailBox && mailBox.checked) }),
 					});
 					if (!res.ok) throw new Error("save failed");
+					const data = await res.json().catch(() => ({}));
+					const mail = data.interviewEmail;
+					if (note && mail) {
+						note.textContent =
+							mail.status === "sent"
+								? "Interview email sent."
+								: mail.status === "failed"
+									? "Status saved. The interview email could not be sent: " + mail.reason
+									: "Status saved. No email sent: " + mail.reason;
+					}
 				} catch (e) {
 					alert("Could not save status. Please try again.");
 				}

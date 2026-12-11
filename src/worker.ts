@@ -1,4 +1,5 @@
 import handler from "@astrojs/cloudflare/entrypoints/server";
+import { pruneAnalytics } from "./utils/analytics";
 import { runDueCampaigns } from "./utils/email/campaigns";
 import { retryPendingAcks } from "./utils/recruit-emails";
 import { retryPendingWelcomes } from "./utils/waitlist-emails";
@@ -22,5 +23,6 @@ export default {
 		ctx.waitUntil(runDueCampaigns());
 		ctx.waitUntil(retryPendingAcks());
 		ctx.waitUntil(retryPendingWelcomes());
+		ctx.waitUntil(pruneAnalytics());
 	},
 } satisfies ExportedHandler;

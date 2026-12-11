@@ -1,0 +1,77 @@
+---
+/**
+ * /terms: using this site, before the studio opens.
+ * Opens on paper: nav="paper" and `.sec--first`.
+ */
+export const prerender = false;
+
+import VersionH from "../layouts/VersionH.astro";
+import { STUDIO, studioEmail } from "../data/studio";
+import "../styles/legal.css";
+
+const hello = studioEmail("hello");
+const draft = STUDIO.legalName === null;
+const UPDATED = "29 November 2026";
+---
+
+<VersionH
+  title="Terms"
+  description="The terms for using the Cure Và website: no booking or payment yet, pre-opening details may change, and Utah law applies."
+  nav="paper"
+>
+<section class="sec sec--first on-light" aria-labelledby="termsH">
+  <div class="wrap">
+    <div class="legal">
+      <h1 id="termsH">Terms</h1>
+      <p class="legal-meta">
+        {draft && <span class="legal-draft">Draft pending legal review</span>}
+        <span>Last updated {UPDATED}</span>
+      </p>
+      <p class="legal-lede">
+        These are the plain terms for using this website.
+        {!draft && <> {STUDIO.name} is operated by {STUDIO.legalName}.</>}
+        How we handle your information is on the <a href="/privacy">privacy page</a>.
+      </p>
+
+      <section class="legal-sec" aria-labelledby="t-use">
+        <h2 id="t-use">Using the site</h2>
+        <p>You are welcome to read this site, join the waitlist and apply for a job. Please use real information, do not try to break or overload the site, and do not use it to send anything unlawful. We may change or remove parts of the site at any time.</p>
+      </section>
+
+      <section class="legal-sec" aria-labelledby="t-booking">
+        <h2 id="t-booking">No booking or payment yet</h2>
+        <p>The studio has not opened. You cannot book an appointment or pay for anything on this site. Joining the waitlist is free and does not reserve a time, a price or a place.</p>
+      </section>
+
+      <section class="legal-sec" aria-labelledby="t-change">
+        <h2 id="t-change">Details may change before we open</h2>
+        <p>Services, prices, hours, the opening date and any member benefits are our current plans, not promises. We will update them as the studio comes together, and some may change or not happen.</p>
+      </section>
+
+      <section class="legal-sec" aria-labelledby="t-jobs">
+        <h2 id="t-jobs">Applying for a job</h2>
+        <p>Sending an application is not an offer of work, and we do not promise a reply to every one. Please apply only with information that is true.</p>
+      </section>
+
+      <section class="legal-sec" aria-labelledby="t-content">
+        <h2 id="t-content">Our content</h2>
+        <p>The words, photographs and design here belong to {STUDIO.name} or are used with permission. Please do not copy them for your own use without asking.</p>
+      </section>
+
+      <section class="legal-sec" aria-labelledby="t-law">
+        <h2 id="t-law">Liability and governing law</h2>
+        <p>We work to keep this site accurate and available, but we provide it as it is and cannot promise it will always be error-free. These terms are governed by the laws of the State of Utah.</p>
+      </section>
+
+      <section class="legal-sec" aria-labelledby="t-contact">
+        <h2 id="t-contact">Questions</h2>
+        <p>
+          {hello
+            ? <>Write to <a href={`mailto:${hello}`}>{hello}</a>.</>
+            : <>Call or text <a href={`tel:${STUDIO.phone.e164}`}>{STUDIO.phone.display}</a>.</>}
+        </p>
+      </section>
+    </div>
+  </div>
+</section>
+</VersionH>

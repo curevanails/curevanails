@@ -13,32 +13,108 @@
  *
  * `source` distinguishes which page a signup came from, so it stays a prop.
  */
+import { env } from "cloudflare:workers";
+import { ENABLED } from "../../data/flags";
+import { OFFER } from "../../data/offer";
+import { STUDIO } from "../../data/studio";
+import { cleanAttr, hostOf } from "../../utils/attribution";
 import { turnstileSiteKey } from "../../utils/turnstile";
+import ProfileStep from "./ProfileStep.astro";
+import ShareLink from "./ShareLink.astro";
 
 interface Props {
 	/** Recorded on the D1 row — keep it unique per page. */
 	source?: string;
 	label?: string;
-	/** The line under the field. Differs per page, so it is copy, not chrome. */
+	/** The line under the field. Defaults to OFFER.finePrint plus a privacy link. */
 	fine?: string;
+	/** Prefix for every id, so a page can carry two forms. First/only form keeps "wl". */
+	idPrefix?: string;
 }
 const {
 	source = "getready-waitlist",
-	label = "Reserve My Spot",
-	fine = "No spam — just opening news, priority booking, and your founding-member invitation.",
+	label = "Join the waitlist",
+	fine,
+	idPrefix = "wl",
 } = Astro.props;
+const idEmail = `${idPrefix}Email`;
+const idMsg = `${idPrefix}Msg`;
 
 /* Empty until TURNSTILE_SITE_KEY is set; the widget then simply does not
    render and /api/waitlist skips the check to match. */
 const turnstileSite = turnstileSiteKey();
+
+/* WITH SCRIPTING OFF the form still works. It used to have no method or
+   action, so the browser sent a GET to the current page — the address went
+   into the URL and nobody was signed up. It now POSTs to /api/waitlist, which
+   answers a non-JSON post with a 303 back to this page carrying `?waitlist=`;
+   the result is rendered here on the server. With scripting on, the script
+   below still intercepts the submit and posts JSON, exactly as before. */
+const result = Astro.url.searchParams.get("waitlist");
+const joined = result === "ok" || result === "already" || result === "profile-ok" || result === "profile-error";
+const failed = result === "error";
+const checkFailed = result === "check";
+
+/* Attribution travels in hidden inputs, rendered here so a no-JS post carries
+   it too. cleanAttr is the same sanitiser the endpoint applies. */
+const q = Astro.url.searchParams;
+const attr = Object.fromEntries(
+	["utm_source", "utm_medium", "utm_campaign", "utm_content", "ref"].map((k) => [k, cleanAttr(q.get(k))]),
+);
+const landing = Astro.url.pathname.slice(0, 80);
+const refHost = (() => {
+	const h = hostOf(Astro.request.headers.get("referer"));
+	return h && h.replace(/^www\./, "") !== Astro.url.host.replace(/^www\./, "") ? h.slice(0, 80) : "";
+})();
+
+/* With scripting off the signup came back as a 303 and the member is found by
+   the cv_wl cookie. Only a live (unexpired) token counts. */
+let refUrl = "";
+let profileDone = false;
+let known = false;
+if (result === "ok" || result === "profile-ok" || result === "profile-error") {
+	const token = Astro.cookies.get("cv_wl")?.value ?? "";
+	if (/^[A-Za-z0-9_-]{32}$/.test(token)) {
+		try {
+			const row = await (env.DB as D1Database)
+				.prepare(
+					"SELECT ref_code, profile_completed_at FROM waitlist WHERE profile_token = ? AND profile_token_expires_at > ?",
+				)
+				.bind(token, new Date().toISOString())
+				.first<{ ref_code: string | null; profile_completed_at: string | null }>();
+			if (row) {
+				known = true;
+				profileDone = !!row.profile_completed_at;
+				if (row.ref_code) refUrl = `${Astro.url.origin}/r/${row.ref_code}`;
+			}
+		} catch {
+			/* no database on this Worker: show the plain message */
+		}
+	}
+}
+const showShare = ENABLED.referral && !!refUrl && result !== "already";
+const showProfile =
+	ENABLED.profileStep && known && !profileDone && (result === "ok" || result === "profile-error");
+const successText =
+	result === "already"
+		? "You’re already on the list — we’ll be in touch."
+		: result === "profile-ok"
+			? "Saved — thank you."
+			: "Check your inbox — your welcome email is on its way.";
 ---
 
-<div class="wl">
-  <form class="wl-form js-waitlist" novalidate data-wl-source={source}>
-    <label class="sr" for="wlEmail">Email address</label>
-    <input class="input" id="wlEmail" type="email" name="email" data-wl-email
-      placeholder="Enter your email address" autocomplete="email" inputmode="email">
-    <button class="btn" type="submit" data-mag>{label}
+<div class="wl" data-wl-root data-wl-tel={STUDIO.phone.e164} data-wl-tel-display={STUDIO.phone.display}>
+  <form class="wl-form js-waitlist" novalidate data-wl-source={source}
+    method="post" action="/api/waitlist" hidden={joined}>
+    <input type="hidden" name="source" value={source}>
+    {Object.entries(attr).map(([k, v]) => <input type="hidden" name={k} value={v} data-wl-attr />)}
+    <input type="hidden" name="landing_path" value={landing} data-wl-attr>
+    <input type="hidden" name="referrer_host" value={refHost} data-wl-attr>
+    <label class="sr" for={idEmail}>Email address</label>
+    <input class="input" id={idEmail} type="email" name="email" data-wl-email
+      placeholder="Enter your email address" autocomplete="email" inputmode="email"
+      aria-describedby={idMsg} aria-invalid={failed ? "true" : undefined}>
+    <button class="btn" type="submit" data-mag><span class="js-wl-label">{label}</span>
       <svg class="arw" width="15" height="10" viewBox="0 0 15 10" fill="none"
         aria-hidden="true"><path d="M1 5h12M9 1l4 4-4 4" stroke="currentColor"
         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -59,11 +135,16 @@ const turnstileSite = turnstileSiteKey();
       defer
     />
   )}
-  <p class="wl-msg js-wl-msg" role="status"></p>
-  <div class="wl-success js-wl-success" tabindex="-1">
-    <p class="js-wl-success-text">You&rsquo;re on the list! We&rsquo;ll be in touch.</p>
+  <p class={failed || checkFailed ? "wl-msg js-wl-msg bad" : "wl-msg js-wl-msg"} id={idMsg} role="status">{failed &&
+    "We couldn’t save that address. Check it and try again."}{checkFailed && <>We couldn’t run the quick human check — it needs JavaScript. Turn it on and try again, or call us on <a class="wl-tel" href={`tel:${STUDIO.phone.e164}`}>{STUDIO.phone.display}</a>.</>}</p>
+  <div class={joined ? "wl-success js-wl-success show" : "wl-success js-wl-success"} tabindex="-1">
+    <p class="js-wl-success-text">{successText}</p>
   </div>
-  <p class="wl-fine">{fine}</p>
+  <div class="wl-after">
+    {ENABLED.referral && <ShareLink url={showShare ? refUrl : undefined} idPrefix={idPrefix} />}
+    {ENABLED.profileStep && <ProfileStep idPrefix={idPrefix} visible={showProfile} error={result === "profile-error"} skipHref={Astro.url.pathname} />}
+  </div>
+  <p class="wl-fine">{fine ?? OFFER.finePrint} <a class="wl-fine-a" href="/privacy">How we use your email</a>.</p>
 </div>
 
 <style is:global>
@@ -94,21 +175,106 @@ const turnstileSite = turnstileSiteKey();
 .wl-success{display:none;padding:.9rem 1.15rem;border-radius:var(--radius-md);
   background:hsl(var(--muted));box-shadow:inset 0 0 0 1px hsl(var(--accent));
   font-size:.92rem;font-weight:700;color:hsl(var(--foreground))}
-.wl-success.show{display:block}
+.wl-success.show{display:block;opacity:1;translate:0 0;
+  transition:opacity .25s ease-out,translate .25s ease-out}
+@starting-style{.wl-success.show{opacity:0;translate:0 6px}}
+@media (prefers-reduced-motion:reduce){.wl-success.show{transition:none}}
+/* Share + profile sit on the panel ground, after the ringed confirmation. */
+.wl-after{display:none}
+.wl-success.show ~ .wl-after{display:block}
+.wl-msg .wl-tel{color:inherit;text-decoration:underline;text-underline-offset:2px;
+  display:inline-block;padding:.85rem 0;margin:-.85rem 0}
 .wl-fine{font-size:.76rem;color:hsl(var(--muted-foreground));max-width:52ch}
+.wl-fine-a{color:inherit;text-decoration:underline;text-underline-offset:2px;
+  display:inline-block;padding:.85rem 0;margin:-.85rem 0}
+.wl-profile-done{margin:1rem 0 0;font-size:.86rem;font-weight:400;color:hsl(var(--muted-foreground))}
 </style>
 
 <script is:inline>
   (function () {
     var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-    var form = document.querySelector('.js-waitlist');
+    function bind(root) {
+    if (root.hasAttribute('data-wl-bound')) return;
+    var form = root.querySelector('.js-waitlist');
     if (!form) return;
+    root.setAttribute('data-wl-bound', '');
 
     var emailEl = form.querySelector('[data-wl-email]');
-    var msg = document.querySelector('.js-wl-msg');
-    var success = document.querySelector('.js-wl-success');
-    var successText = document.querySelector('.js-wl-success-text');
+    var msg = root.querySelector('.js-wl-msg');
+    var success = root.querySelector('.js-wl-success');
+    var successText = root.querySelector('.js-wl-success-text');
     var btn = form.querySelector('button[type="submit"]');
+    /* Only the label span is swapped — the arrow SVG beside it stays put. */
+    var btnLabel = btn.querySelector('.js-wl-label') || btn;
+
+    function track(name, meta) {
+      try { document.dispatchEvent(new CustomEvent('cv:track', { detail: { name: name, meta: meta } })); } catch (e) {}
+    }
+
+    /* The optional second step. The token comes from the signup response; with
+       scripting off the cv_wl cookie does the same job. */
+    var profile = root.querySelector('[data-profile]');
+    var profileToken = '';
+    if (profile) {
+      var pForm = profile.querySelector('[data-profile-form]');
+      var pMsg = profile.querySelector('[data-profile-msg]');
+      var pSave = pForm.querySelector('button[type="submit"]');
+      var finish = function (text) {
+        profile.hidden = true;
+        var note = document.createElement('p');
+        note.className = 'wl-profile-done';
+        note.setAttribute('role', 'status');
+        note.textContent = text;
+        profile.parentNode.appendChild(note);
+      };
+      profile.querySelector('[data-profile-skip]').addEventListener('click', function (e) {
+        e.preventDefault();
+        track('profile_skipped');
+        profile.hidden = true;
+        success.focus();
+      });
+      pForm.addEventListener('submit', function (e) {
+        if (!profileToken) return; /* no token in memory: let the form post, the cookie authorises it */
+        e.preventDefault();
+        var zip = pForm.elements.postcode.value.trim();
+        if (zip && !/^\d{5}$/.test(zip)) {
+          pMsg.textContent = 'Enter a 5-digit ZIP code.';
+          pForm.elements.postcode.focus();
+          return;
+        }
+        pMsg.textContent = '';
+        pSave.disabled = true;
+        var interests = [];
+        pForm.querySelectorAll('input[name="interests"]:checked').forEach(function (c) { interests.push(c.value); });
+        fetch('/api/waitlist/profile', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            token: profileToken,
+            first_name: pForm.elements.first_name.value.trim(),
+            interests: interests,
+            postcode: zip,
+          }),
+        })
+          .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, data: d }; }); })
+          .then(function (r) {
+            if (r.ok && r.data && r.data.ok) {
+              track('profile_saved');
+              finish('Saved \u2014 thank you.');
+              success.focus();
+              return;
+            }
+            var errs = r.data && r.data.errors;
+            pMsg.textContent = (errs && (errs.postcode || errs.first_name || errs.interests)) ||
+              (r.data && r.data.error) || 'We couldn\u2019t save that. Try again.';
+            pSave.disabled = false;
+          })
+          .catch(function () {
+            pMsg.textContent = 'Network error. Please try again.';
+            pSave.disabled = false;
+          });
+      });
+    }
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -116,12 +282,14 @@ const turnstileSite = turnstileSiteKey();
 
       if (!email || !EMAIL_RE.test(email)) {
         emailEl.classList.add('err');
+        emailEl.setAttribute('aria-invalid', 'true');
         msg.textContent = email ? 'Enter a valid email address.' : 'Email address is required.';
         msg.className = 'wl-msg js-wl-msg bad';
         emailEl.focus();
         return;
       }
       emailEl.classList.remove('err');
+      emailEl.removeAttribute('aria-invalid');
       msg.textContent = '';
       msg.className = 'wl-msg js-wl-msg';
 
@@ -137,19 +305,39 @@ const turnstileSite = turnstileSiteKey();
            nothing on screen to complete. */
         msg.textContent = tsInput
           ? 'Please complete the human check.'
-          : 'The human check could not load. Please reload the page, or try again on a different network.';
+          : 'The human check could not load. Please reload the page, try again on a different network, or call us on ';
+        if (!tsInput) {
+          var tel = document.createElement('a');
+          tel.className = 'wl-tel';
+          tel.href = 'tel:' + (root.getAttribute('data-wl-tel') || '');
+          tel.textContent = root.getAttribute('data-wl-tel-display') || '';
+          msg.appendChild(tel);
+          msg.appendChild(document.createTextNode('.'));
+        }
         msg.className = 'wl-msg js-wl-msg bad';
         return;
       }
 
-      var label = btn.textContent;
+      var label = btnLabel.textContent;
+      var prevMinWidth = btn.style.minWidth;
+      /* lock the width so the shorter busy label does not shrink the button */
+      btn.style.minWidth = btn.offsetWidth + 'px';
       btn.disabled = true;
-      btn.textContent = 'Reserving…';
+      btnLabel.textContent = 'Joining…';
+      var restore = function () {
+        btn.disabled = false;
+        btnLabel.textContent = label;
+        btn.style.minWidth = prevMinWidth;
+      };
 
       var payload = {
         email: email,
         source: form.getAttribute('data-wl-source') || 'waitlist',
       };
+      /* The same attribution keys the no-JS form posts; empty ones are left out. */
+      form.querySelectorAll('[data-wl-attr]').forEach(function (el) {
+        if (el.value) payload[el.name] = el.value;
+      });
       if (tsInput && tsInput.value) payload['cf-turnstile-response'] = tsInput.value;
 
       fetch('/api/waitlist', {
@@ -164,34 +352,47 @@ const turnstileSite = turnstileSiteKey();
           if (r.ok && r.data && r.data.ok) {
             form.style.display = 'none';
             successText.textContent = r.data.alreadyJoined
-              ? "You're already on the list — we'll be in touch."
-              : "You're on the list! We'll be in touch before we open.";
+              ? "You\u2019re already on the list \u2014 we\u2019ll be in touch."
+              : "Check your inbox \u2014 your welcome email is on its way.";
+            if (!r.data.alreadyJoined) {
+              track('waitlist_submit', form.getAttribute('data-wl-source') || '');
+              if (r.data.refUrl && window.cvShareFill) window.cvShareFill(r.data.refUrl, root);
+              if (r.data.profileToken && profile) {
+                profileToken = r.data.profileToken;
+                profile.hidden = false;
+              }
+            }
             success.classList.add('show');
+            success.focus();
             return;
           }
           var err =
             (r.data && r.data.errors && (r.data.errors.email || r.data.errors.phone)) ||
             (r.data && r.data.error) ||
             'Something went wrong. Please try again.';
-          if (r.data && r.data.errors && r.data.errors.email) emailEl.classList.add('err');
+          if (r.data && r.data.errors && r.data.errors.email) {
+            emailEl.classList.add('err');
+            emailEl.setAttribute('aria-invalid', 'true');
+          }
           msg.textContent = err;
           msg.className = 'wl-msg js-wl-msg bad';
           // The token is spent — hand the retry a fresh one.
           try { if (tsWidget && window.turnstile) window.turnstile.reset(tsWidget); } catch (e2) {}
-          btn.disabled = false;
-          btn.textContent = label;
+          restore();
         })
         .catch(function () {
           msg.textContent = 'Network error. Please try again.';
           msg.className = 'wl-msg js-wl-msg bad';
           try { if (tsWidget && window.turnstile) window.turnstile.reset(tsWidget); } catch (e2) {}
-          btn.disabled = false;
-          btn.textContent = label;
+          restore();
         });
     });
 
     emailEl.addEventListener('input', function () {
       emailEl.classList.remove('err');
+      emailEl.removeAttribute('aria-invalid');
     });
+    }
+    document.querySelectorAll('[data-wl-root]').forEach(bind);
   })();
 </script>

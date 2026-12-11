@@ -33,20 +33,44 @@ import { turnstileSiteKey } from "../../utils/turnstile";
 import VersionH from "../../layouts/VersionH.astro";
 import RoleAccordion from "../../components/vh/RoleAccordion.astro";
 import { OPENING_SEASON } from "../../data/opening";
+import { TOTAL_OPENINGS } from "../../data/roles";
+import { readAttribution } from "../../utils/attribution";
 
 /* Empty until TURNSTILE_SITE_KEY is set, and the widget then simply does not
    render — the form keeps working exactly as it does today, and the endpoint
    skips the check to match. Setting the key (and the secret) is what turns
    bot protection on, in one place, with no code change. */
 const turnstileSite = turnstileSiteKey();
+
+/* Where this applicant came from, rendered into the form as hidden inputs so
+   it posts with the application on both the script and no-script paths. Every
+   value goes through cleanAttr (via readAttribution) before it reaches the page. */
+const attr = readAttribution({
+	params: Astro.url.searchParams,
+	referrer: Astro.request.headers.get("referer"),
+	ownHost: Astro.url.host,
+});
+const attrFields: Array<[string, string | null]> = [
+	["utm_source", attr.utm_source],
+	["utm_medium", attr.utm_medium],
+	["utm_campaign", attr.utm_campaign],
+	["referrer_host", attr.referrer_host],
+];
 ---
 
 <VersionH
-	title="Career Application"
+	title="Career application"
 	description="Apply to join the Cure Và founding team in Sugar House — nail technicians, estheticians, lash & brow specialists and cosmetologists."
 	nav="paper"
 	current="/recruit/apply"
 >
+<noscript slot="head"><style>
+  /* Scripting off: the drop zone is a script-driven button, so the plain
+     file input inside it is shown instead — a résumé can still be attached,
+     and the form still posts to /api/recruit (multipart). */
+  .drop .js-resume{display:block!important;margin:1rem auto 0;font:inherit;font-size:.85rem}
+  .drop .dz-s{display:none}
+</style></noscript>
 
 <!-- ══ the application ═══════════════════════════════════════════════ -->
 <section class="sec sec--first on-light" aria-labelledby="formH">
@@ -57,35 +81,39 @@ const turnstileSite = turnstileSiteKey();
     <!-- ===== HEADER BAND ===== -->
     <div class="app-head">
       <a class="back" href="#roles">↓ See the open roles</a>
-      <h1 class="h-lg" id="formH">Career <em>Application</em></h1>
+      <h1 class="h-lg" id="formH">Career <em>application</em></h1>
       <p>Nail · Esthetics · Lash &amp; Brow · Cosmetology — tell us a little about yourself.</p>
     </div>
 
     <!-- ===== FORM ===== -->
     <form class="app-body js-apply-full" action="/api/recruit" method="POST" enctype="multipart/form-data" novalidate>
 
+      {attrFields.map(([name, value]) => value && <input type="hidden" name={name} value={value} />)}
+
+      <p class="req-note"><span class="req" aria-hidden="true">*</span> Required</p>
+
       <!-- Contact Information -->
       <div class="ap-grp">
         <div class="ap-grp-h">
-          <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="#5E6247" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
-          <h2>Contact Information</h2>
+          <span class="si"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+          <h2>Contact information</h2>
         </div>
         <div class="row2">
-          <div class="fld"><label for="first_name">First Name <span class="req">*</span></label><input class="inp" id="first_name" name="first_name" autocomplete="given-name" placeholder="Jane" /></div>
-          <div class="fld"><label for="last_name">Last Name <span class="req">*</span></label><input class="inp" id="last_name" name="last_name" autocomplete="family-name" placeholder="Doe" /></div>
+          <div class="fld"><label for="first_name">First name <span class="req" aria-hidden="true">*</span></label><input class="inp" id="first_name" name="first_name" autocomplete="given-name" aria-required="true" aria-describedby="firstErr" /><p class="err-note" id="firstErr" hidden></p></div>
+          <div class="fld"><label for="last_name">Last name <span class="req" aria-hidden="true">*</span></label><input class="inp" id="last_name" name="last_name" autocomplete="family-name" aria-required="true" aria-describedby="lastErr" /><p class="err-note" id="lastErr" hidden></p></div>
         </div>
         <div class="row2" style="margin-top:20px;">
           <div class="fld">
-            <label for="email">Email Address <span class="hint">(optional)</span></label>
+            <label for="email">Email address <span class="hint">(optional)</span></label>
             <input class="inp" id="email" name="email" type="email" autocomplete="email"
-              placeholder="jane@example.com" aria-describedby="emailErr" />
-            <p class="err-note" id="emailErr" role="alert" hidden></p>
+              placeholder="name@example.com" aria-describedby="emailErr" />
+            <p class="err-note" id="emailErr" hidden></p>
           </div>
           <div class="fld">
-            <label for="phone">Phone Number <span class="req">*</span></label>
+            <label for="phone">Phone number <span class="req" aria-hidden="true">*</span></label>
             <input class="inp" id="phone" name="phone" type="tel" autocomplete="tel"
-              inputmode="tel" maxlength="16" placeholder="(801) 000-0000" aria-describedby="phoneErr" />
-            <p class="err-note" id="phoneErr" role="alert" hidden></p>
+              inputmode="tel" maxlength="16" placeholder="(801) 000-0000" aria-required="true" aria-describedby="phoneErr" />
+            <p class="err-note" id="phoneErr" hidden></p>
           </div>
         </div>
       </div>
@@ -93,38 +121,47 @@ const turnstileSite = turnstileSiteKey();
       <!-- Professional Information -->
       <div class="ap-grp">
         <div class="ap-grp-h">
-          <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="#5E6247" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5l-8-3Z"/><polyline points="9 12 11 14 15 10"/></svg></span>
-          <h2>Professional Information</h2>
+          <span class="si"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5l-8-3Z"/><polyline points="9 12 11 14 15 10"/></svg></span>
+          <h2>Professional information</h2>
         </div>
 
-        <div class="fld">
-          <span class="q-label">Which position(s) are you interested in? <span class="req">*</span><span class="hint">(select all that apply)</span></span>
+        <!-- REQUIRED STATE, for assistive tech: the visual `*` is aria-hidden,
+             so it has to be said another way. Text inputs carry
+             aria-required, which every browser exposes. On a fieldset or a
+             radio Chromium drops aria-required from the accessibility tree
+             (it is kept for engines that read it), so each required group's
+             LEGEND also says "(required)" in .sr text — that is what reaches
+             a screen reader as the group's name. -->
+        <fieldset class="fld" aria-describedby="positionsErr" aria-required="true">
+          <legend class="q-label">Which position(s) are you interested in? <span class="req" aria-hidden="true">*</span><span class="sr">(required)</span><span class="hint">(select all that apply)</span></legend>
           <div class="opts js-group" data-name="positions" style="margin-top:2px;">
             <label class="opt"><input type="checkbox" name="positions" value="nail_technician" /><span class="mk"></span>Nail Technician</label>
             <label class="opt"><input type="checkbox" name="positions" value="esthetician" /><span class="mk"></span>Esthetician</label>
+            <label class="opt"><input type="checkbox" name="positions" value="lash_artist" /><span class="mk"></span>Lash &amp; Brow Specialist</label>
             <label class="opt"><input type="checkbox" name="positions" value="cosmetologist" /><span class="mk"></span>Cosmetologist</label>
-            <label class="opt"><input type="checkbox" name="positions" value="lash_artist" /><span class="mk"></span>Lash Artist</label>
           </div>
-        </div>
+          <p class="err-note" id="positionsErr" hidden></p>
+        </fieldset>
 
-        <div class="fld" style="margin-top:22px;">
-          <span class="q-label">What is your current status? <span class="req">*</span></span>
+        <fieldset class="fld" style="margin-top:22px;" aria-describedby="current_statusErr" aria-required="true">
+          <legend class="q-label">What is your current status? <span class="req" aria-hidden="true">*</span><span class="sr">(required)</span></legend>
           <div class="inline-opts stack js-group" data-name="current_status" style="margin-top:4px;">
-            <label class="iopt"><input type="radio" name="current_status" value="licensed_utah" /><span class="mk"></span>Licensed in Utah</label>
-            <label class="iopt"><input type="radio" name="current_status" value="beauty_school" /><span class="mk"></span>Currently attending beauty school</label>
-            <label class="iopt"><input type="radio" name="current_status" value="transferring_license" /><span class="mk"></span>Transferring my license to Utah</label>
+            <label class="iopt"><input type="radio" name="current_status" aria-required="true" value="licensed_utah" /><span class="mk"></span>Licensed in Utah</label>
+            <label class="iopt"><input type="radio" name="current_status" aria-required="true" value="beauty_school" /><span class="mk"></span>Currently attending beauty school</label>
+            <label class="iopt"><input type="radio" name="current_status" aria-required="true" value="transferring_license" /><span class="mk"></span>Transferring my license to Utah</label>
           </div>
-        </div>
+          <p class="err-note" id="current_statusErr" hidden></p>
+        </fieldset>
 
-        <div class="fld" style="margin-top:22px;max-width:calc(50% - 10px);">
-          <label for="graduation_date">Expected Graduation Date <span class="hint">(if applicable)</span></label>
+        <div class="fld fld--half" style="margin-top:22px;">
+          <label for="graduation_date">Expected graduation date <span class="hint">(if applicable)</span></label>
           <div class="date-wrap">
             <input class="inp js-month" id="graduation_date" name="graduation_date"
               type="text" placeholder="Month / Year" autocomplete="off"
               aria-describedby="gradHelp" />
             <button class="date-btn js-monthbtn" type="button" hidden
               popovertarget="gradPop" aria-label="Choose month and year">
-              <svg class="cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+              <svg class="cal" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
             </button>
           </div>
           <p class="hint-note" id="gradHelp">Type <span class="num">MM/YYYY</span>, or pick a month.</p>
@@ -146,12 +183,12 @@ const turnstileSite = turnstileSiteKey();
             role="dialog" aria-label="Choose a graduation month">
             <div class="mpick-head">
               <button class="mpick-nav" type="button" data-step="-1" aria-label="Previous year">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
               </button>
               <span class="mpick-y num js-mpick-y" aria-live="polite"></span>
               <button class="mpick-nav" type="button" data-step="1" aria-label="Next year">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
               </button>
             </div>
@@ -167,37 +204,39 @@ const turnstileSite = turnstileSiteKey();
           </div>
         </div>
 
-        <div class="fld" style="margin-top:22px;">
-          <span class="q-label">Which best describes you? <span class="req">*</span></span>
+        <fieldset class="fld" style="margin-top:22px;" aria-describedby="backgroundErr" aria-required="true">
+          <legend class="q-label">Which best describes you? <span class="req" aria-hidden="true">*</span><span class="sr">(required)</span></legend>
           <div class="inline-opts stack js-group" data-name="background" style="margin-top:4px;">
-            <label class="iopt"><input type="radio" name="background" value="school_or_recent_grad" /><span class="mk"></span>I'm currently in beauty school or recently graduated.</label>
-            <label class="iopt"><input type="radio" name="background" value="salon_experience" /><span class="mk"></span>I've worked in a salon or spa before.</label>
+            <label class="iopt"><input type="radio" name="background" aria-required="true" value="school_or_recent_grad" /><span class="mk"></span>I’m currently in beauty school or recently graduated.</label>
+            <label class="iopt"><input type="radio" name="background" aria-required="true" value="salon_experience" /><span class="mk"></span>I’ve worked in a salon or spa before.</label>
           </div>
-        </div>
+          <p class="err-note" id="backgroundErr" hidden></p>
+        </fieldset>
 
-        <div class="fld" style="margin-top:22px;">
-          <span class="q-label">What type of position are you looking for? <span class="req">*</span></span>
+        <fieldset class="fld" style="margin-top:22px;" aria-describedby="employment_typeErr" aria-required="true">
+          <legend class="q-label">What type of position are you looking for? <span class="req" aria-hidden="true">*</span><span class="sr">(required)</span></legend>
           <div class="inline-opts js-group" data-name="employment_type" style="margin-top:4px;">
-            <label class="iopt"><input type="radio" name="employment_type" value="full_time" /><span class="mk"></span>Full-time</label>
-            <label class="iopt"><input type="radio" name="employment_type" value="part_time" /><span class="mk"></span>Part-time</label>
+            <label class="iopt"><input type="radio" name="employment_type" aria-required="true" value="full_time" /><span class="mk"></span>Full-time</label>
+            <label class="iopt"><input type="radio" name="employment_type" aria-required="true" value="part_time" /><span class="mk"></span>Part-time</label>
           </div>
-        </div>
+          <p class="err-note" id="employment_typeErr" hidden></p>
+        </fieldset>
       </div>
 
       <!-- Portfolio -->
       <div class="ap-grp">
         <div class="ap-grp-h">
-          <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="#5E6247" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-5Z"/><path d="M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg></span>
+          <span class="si"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-5Z"/><path d="M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg></span>
           <h2>Portfolio</h2>
         </div>
 
         <div class="fld">
           <div class="drop js-drop" tabindex="0" role="button"
-            aria-label="Upload your résumé — PDF or Word, optional">
-            <div class="dz-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0-.5 9"/><path d="M12 12v7M9 15l3-3 3 3"/></svg></div>
-            <div class="dz-t">Upload your Resume <span class="hint">(optional)</span></div>
+            aria-labelledby="dzTitle" aria-describedby="dzFile">
+            <div class="dz-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0-.5 9"/><path d="M12 12v7M9 15l3-3 3 3"/></svg></div>
+            <div class="dz-t" id="dzTitle">Upload your résumé <span class="hint">(optional)</span></div>
             <div class="dz-s">Drag and drop or click to browse (PDF, Word)</div>
-            <div class="dz-file js-dropfile"></div>
+            <div class="dz-file js-dropfile" id="dzFile" role="status"></div>
             <input type="file" class="js-resume" name="resume" aria-label="Résumé file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
           </div>
         </div>
@@ -213,12 +252,12 @@ const turnstileSite = turnstileSiteKey();
       <!-- Short Question -->
       <div class="ap-grp">
         <div class="ap-grp-h">
-          <span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="#5E6247" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l1.6-3.2A8 8 0 1 1 21 12Z"/><path d="M9.5 9.5A2.5 2.5 0 0 1 14 11c0 1.5-2 1.8-2 3"/><circle cx="12" cy="17" r=".5"/></svg></span>
-          <h2>Short Question</h2>
+          <span class="si"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l1.6-3.2A8 8 0 1 1 21 12Z"/><path d="M9.5 9.5A2.5 2.5 0 0 1 14 11c0 1.5-2 1.8-2 3"/><circle cx="12" cy="17" r=".5"/></svg></span>
+          <h2>Short question</h2>
         </div>
 
         <div class="fld">
-          <label for="why_cureva">Why would you like to work at CURE VÀ?</label>
+          <label for="why_cureva">Why would you like to work at Cure Và?</label>
           <textarea class="inp" id="why_cureva" name="why_cureva" rows="3" maxlength="1000" placeholder="2–3 sentences is perfect…"></textarea>
         </div>
       </div>
@@ -229,7 +268,7 @@ const turnstileSite = turnstileSiteKey();
         <label class="consent">
           <input type="checkbox" name="contact_consent" value="yes" />
           <span class="mk"></span>
-          <span>I agree to be contacted about future career opportunities at CURE VÀ. <span class="hint">(optional)</span></span>
+          <span>I agree to be contacted about future career opportunities at Cure Và. <span class="hint">(optional)</span></span>
         </label>
       </div>
 
@@ -245,11 +284,12 @@ const turnstileSite = turnstileSiteKey();
       )}
 
       <div class="submit-row">
-        <button class="btn btn--lg js-submit" type="submit" style="min-width:280px;">Submit Application</button>
+        <button class="btn btn--lg js-submit" type="submit" style="min-width:280px;"><span class="js-submit-label">Submit Application</span></button>
         <p class="form-alert js-alert" role="status"></p>
         <div class="app-foot-note">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-          Your data is securely processed and reviewed only by our hiring team.
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          Only our hiring team reviews your application.
+          <a href="/privacy">How we use your details</a>
         </div>
       </div>
     </form>
@@ -265,12 +305,12 @@ const turnstileSite = turnstileSiteKey();
 
     <!-- ===== SUCCESS ===== -->
     <div class="done-card js-done">
-      <div class="seal"><svg viewBox="0 0 24 24" fill="none" stroke="#5E6247" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+      <div class="seal"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
       <h2>Thank you, <em class="js-done-name">friend</em>.</h2>
-      <p>Your application is in. We'll review your application and be in touch soon. Have a wonderful day.</p>
+      <p>Your application is in. We’ll review your application and be in touch soon. Have a wonderful day.</p>
       <div style="margin-top:30px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">
         <a class="btn" href="/recruit">Back to careers</a>
-        <a class="btn btn--outline" href="/">Visit the lounge</a>
+        <a class="btn btn--outline" href="/coming-soon">See what we’re building</a>
       </div>
     </div>
 
@@ -282,11 +322,10 @@ const turnstileSite = turnstileSiteKey();
 <section class="sec sec--tight on-light" id="roles" aria-labelledby="rolesH">
   <div class="wrap ap-wrap">
     <div class="head">
-      <span class="eyebrow" data-r="fade">Open roles</span>
       <h2 class="h-lg" id="rolesH" data-r style="--d:60ms">Who we&rsquo;re hiring
         <em>for {OPENING_SEASON}</em></h2>
-      <p class="lede" data-r="fade" style="--d:120ms">Six founding-team openings in Sugar House —
-        the same application below covers every role.</p>
+      <p class="lede" data-r="fade" style="--d:120ms">{TOTAL_OPENINGS} founding-team openings in Sugar House —
+        the application above covers every role.</p>
     </div>
     <RoleAccordion applyHref="#form" />
   </div>
@@ -319,7 +358,10 @@ const turnstileSite = turnstileSiteKey();
   box-shadow:inset 0 0 0 1px var(--border-hairline-2),var(--sh)}
 .app-head{padding:clamp(1.8rem,4vw,2.6rem) clamp(1.4rem,3.4vw,2.9rem);
   border-bottom:1px solid var(--border-hairline)}
+/* 44px tall hit area; the negative block margin gives the extra height back
+   so the heading does not move */
 .app-head .back{display:inline-flex;align-items:center;gap:.5rem;font-size:.78rem;
+  min-height:44px;padding-block:.75rem;margin-block:-.75rem;
   font-weight:700;letter-spacing:.02em;text-decoration:none;
   color:hsl(var(--muted-foreground));transition:color .35s var(--ease)}
 .app-head .back:hover{color:hsl(var(--foreground))}
@@ -332,20 +374,34 @@ const turnstileSite = turnstileSiteKey();
 .ap-grp+.ap-grp{margin-top:clamp(2rem,4vw,2.9rem);padding-top:clamp(2rem,4vw,2.9rem);
   border-top:1px solid var(--border-hairline-2)}
 .ap-grp-h{display:flex;align-items:center;gap:.75rem;margin-bottom:1.4rem}
-.ap-grp-h h2{font-size:.68rem;font-weight:800;font-family:Manrope,sans-serif;
-  letter-spacing:.22em;text-transform:uppercase;color:hsl(var(--accent));line-height:1}
+/* the four groups are told apart by their headings, set as headings — at
+   10.9px accent caps they were the smallest type in the form */
+.ap-grp-h h2{font-family:Fraunces,"Iowan Old Style",Georgia,serif;font-weight:300;
+  font-size:clamp(1.3rem,2vw,1.55rem);letter-spacing:-.02em;line-height:1.1;
+  color:hsl(var(--foreground))}
 .si{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;
   box-shadow:inset 0 0 0 1px var(--border-hairline)}
 .si svg{width:15px;height:15px;stroke:hsl(var(--accent))}
 
-.fld{display:grid;gap:.5rem}
+/* align-content:start — side by side in .row2, a field whose neighbour is
+   showing an error note is stretched to match, and without this its own rows
+   shared out the extra height and the input slid down out of line */
+.fld{display:grid;gap:.5rem;align-content:start}
+/* the required choice groups are fieldsets with a legend (their accessible
+   name); the browser's own fieldset box is reset to look like any field */
+fieldset.fld{border:0;margin-inline:0;padding:0;min-inline-size:0}
+fieldset.fld>legend{padding:0;margin-bottom:.5rem}
+@media (min-width:640px){.fld--half{max-width:calc(50% - 10px)}}
 .row2{display:grid;gap:1.25rem}
 @media (min-width:640px){.row2{grid-template-columns:1fr 1fr}}
 
-/* Label · Input — the system's field: an underline under a small
-   uppercase label. Not a bordered box. */
-.fld>label,.q-label{display:block;font-size:.66rem;font-weight:800;letter-spacing:.16em;
-  text-transform:uppercase;color:hsl(var(--muted-foreground))}
+/* Label · Input — the system's field: an underline under a label. Not a
+   bordered box. Labels and questions are SENTENCE CASE at reading size: they
+   were 11–12px tracked uppercase, which made a long question
+   ("Which position(s)…") the hardest line on the form to read. */
+.fld>label,.q-label{display:block;font-size:.9rem;font-weight:700;letter-spacing:normal;
+  text-transform:none;line-height:1.35;color:hsl(var(--foreground))}
+.req-note{margin-bottom:1.6rem;font-size:.8rem;color:hsl(var(--muted-foreground))}
 .req{color:hsl(var(--destructive));font-weight:800}
 .hint{margin-left:.4em;font-weight:600;letter-spacing:.06em;text-transform:none;
   color:hsl(var(--muted-foreground) / .75)}
@@ -387,9 +443,9 @@ textarea.inp{resize:vertical;min-height:5.5em}
    plain text input now — which also means it works with JavaScript off and
    with the keyboard alone — and the calendar is ours. */
 .date-wrap{position:relative;display:flex;align-items:center}
-.date-wrap .inp{padding-right:2.4rem}
+.date-wrap .inp{padding-right:3.2rem}
 .date-btn{position:absolute;right:0;top:50%;translate:0 -50%;
-  display:grid;place-items:center;width:32px;height:32px;flex:none;
+  display:grid;place-items:center;width:44px;height:44px;flex:none;
   border:0;border-radius:999px;background:transparent;cursor:pointer;
   color:hsl(var(--muted-foreground));
   transition:color .25s var(--ease),background .25s var(--ease)}
@@ -420,7 +476,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
 .mpick-head{display:flex;align-items:center;justify-content:space-between;
   gap:.5rem;margin-bottom:.7rem}
 .mpick-y{font-size:.92rem;font-weight:800;letter-spacing:.04em}
-.mpick-nav{display:grid;place-items:center;width:28px;height:28px;flex:none;
+.mpick-nav{display:grid;place-items:center;width:44px;height:44px;flex:none;
   border:0;border-radius:999px;background:transparent;cursor:pointer;
   color:hsl(var(--muted-foreground));
   transition:color .25s var(--ease),background .25s var(--ease)}
@@ -428,7 +484,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
 .mpick-nav svg{width:15px;height:15px}
 
 .mpick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem}
-.mpick-m{padding:.68em .2em;border:0;border-radius:999px;background:transparent;
+.mpick-m{min-height:44px;padding:.68em .2em;border:0;border-radius:999px;background:transparent;
   cursor:pointer;font:inherit;font-size:.8rem;font-weight:600;
   color:hsl(var(--muted-foreground));
   transition:color .2s var(--ease),background .2s var(--ease),
@@ -445,7 +501,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
   gap:.5rem;margin-top:.8rem;padding-top:.7rem;
   border-top:1px solid var(--border-hairline-2)}
 .mpick-act{border:0;background:transparent;cursor:pointer;font:inherit;
-  font-size:.74rem;font-weight:700;letter-spacing:.02em;padding:.4em .2em;
+  font-size:.74rem;font-weight:700;letter-spacing:.02em;padding:.4em .6em;min-height:44px;
   color:hsl(var(--muted-foreground));transition:color .25s var(--ease)}
 .mpick-act:hover{color:hsl(var(--foreground))}
 .mpick-act--go{color:hsl(var(--accent))}
@@ -468,13 +524,16 @@ textarea.inp{resize:vertical;min-height:5.5em}
   transition:color .3s var(--ease),box-shadow .3s var(--ease),background .3s var(--ease)}
 .opt input,.iopt input{position:absolute;opacity:0;width:0;height:0}
 .opt .mk,.iopt .mk{width:15px;height:15px;flex:none;border-radius:50%;position:relative;
-  box-shadow:inset 0 0 0 1.4px hsl(var(--foreground) / .35);
+  /* the empty box's ring is the control's only edge: 3:1 or better */
+  box-shadow:inset 0 0 0 1.4px hsl(var(--muted-foreground) / .85);
   transition:box-shadow .3s var(--ease)}
 .opt .mk{border-radius:5px}
 .opt .mk::after,.iopt .mk::after{content:"";position:absolute;inset:50%;border-radius:inherit;
   background:hsl(var(--accent));transition:inset .28s var(--ease-spring)}
 .opt input:checked~.mk::after,.iopt input:checked~.mk::after{inset:3.5px}
-.opt:hover,.iopt:hover{box-shadow:inset 0 0 0 1.4px hsl(var(--foreground) / .45)}
+@media (hover:hover){
+  .opt:hover,.iopt:hover{box-shadow:inset 0 0 0 1.4px hsl(var(--foreground) / .45)}
+}
 .opt:has(input:checked),.iopt:has(input:checked){
   background:hsl(var(--primary));color:hsl(var(--primary-foreground));
   box-shadow:inset 0 0 0 1.4px hsl(var(--primary))}
@@ -496,7 +555,10 @@ textarea.inp{resize:vertical;min-height:5.5em}
   padding:clamp(1.6rem,3.4vw,2.4rem);border-radius:var(--radius-md);
   background:hsl(var(--muted));box-shadow:inset 0 0 0 1px var(--border-hairline);
   transition:box-shadow .35s var(--ease)}
-.drop:hover,.drop:focus-visible,.drop.drag{box-shadow:inset 0 0 0 1.6px hsl(var(--accent))}
+@media (hover:hover){.drop:hover{box-shadow:inset 0 0 0 1.6px hsl(var(--accent))}}
+.drop:focus-visible,.drop.drag{box-shadow:inset 0 0 0 1.6px hsl(var(--accent))}
+/* the focus ring is the system's ring token, not the browser's blue */
+.drop:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:3px}
 .drop.err{box-shadow:inset 0 0 0 1.6px hsl(var(--destructive))}
 .dz-ico svg{width:26px;height:26px;color:hsl(var(--accent))}
 .dz-t{font-size:.92rem;font-weight:700;color:hsl(var(--foreground))}
@@ -504,7 +566,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
 .dz-file{font-size:.8rem;font-weight:700;color:hsl(var(--accent))}
 .drop.filled .dz-s{display:none}
 .or-row{display:flex;align-items:center;gap:1rem;margin:1.4rem 0;
-  font-size:.66rem;font-weight:800;letter-spacing:.22em;
+  font-size:.72rem;font-weight:800;letter-spacing:.22em;
   color:hsl(var(--muted-foreground))}
 .or-row::before,.or-row::after{content:"";flex:1;height:1px;background:var(--border-hairline)}
 
@@ -514,7 +576,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
   font-size:.86rem;color:hsl(var(--muted-foreground))}
 .consent input{position:absolute;opacity:0;width:0;height:0}
 .consent .mk{width:16px;height:16px;flex:none;margin-top:.15em;border-radius:5px;
-  position:relative;box-shadow:inset 0 0 0 1.4px var(--border-hairline)}
+  position:relative;box-shadow:inset 0 0 0 1.4px hsl(var(--muted-foreground) / .85)}
 .consent .mk::after{content:"";position:absolute;inset:50%;border-radius:3px;
   background:hsl(var(--accent));transition:inset .28s var(--ease-spring)}
 .consent input:checked~.mk::after{inset:3.5px}
@@ -531,6 +593,8 @@ textarea.inp{resize:vertical;min-height:5.5em}
 .app-foot-note{display:flex;align-items:center;gap:.55rem;font-size:.76rem;
   color:hsl(var(--muted-foreground))}
 .app-foot-note svg{width:15px;height:15px;flex:none}
+.app-foot-note a{color:inherit;text-decoration:underline;text-underline-offset:2px;padding-block:.7rem}
+.app-foot-note a:hover{color:hsl(var(--accent))}
 
 /* the success state — the script swaps to this and focuses it */
 .done-card{display:none;padding:clamp(2.4rem,6vw,4rem) clamp(1.4rem,3.4vw,2.9rem);
@@ -551,8 +615,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
    the size where a field label reads comfortably on a phone; the desktop
    scale is the system's and is left alone. */
 @media (max-width:640px){
-  .fld>label,.q-label{font-size:.74rem;letter-spacing:.12em}
-  .ap-grp-h h2{font-size:.74rem}
+  .fld>label,.q-label{font-size:.9rem;letter-spacing:normal}
   .or-row{font-size:.72rem}
   /* the option pills are this form's main control — give them a thumb */
   .opt,.iopt{padding:.78em 1.1em}
@@ -568,6 +631,11 @@ textarea.inp{resize:vertical;min-height:5.5em}
 
     var alertEl = form.querySelector('.js-alert');
     var submitBtn = form.querySelector('.js-submit');
+    /* Only the label span is swapped, so anything else inside the button
+       survives a submit; the width is locked so the shorter "Submitting…"
+       does not make the button jump. */
+    var submitLabel = submitBtn.querySelector('.js-submit-label') || submitBtn;
+    var SUBMIT_TEXT = submitLabel.textContent;
     var drop = document.querySelector('.js-drop');
     var resume = document.querySelector('.js-resume');
     var dropFile = document.querySelector('.js-dropfile');
@@ -686,15 +754,25 @@ textarea.inp{resize:vertical;min-height:5.5em}
         input.dispatchEvent(new Event('change', { bubbles: true }));
       }
 
+      /* Roving tabindex: the grid is ONE tab stop. Only the cell that owns
+         it is tabindex=0; the arrows hand it on (see the keydown below). */
+      function rove(n) {
+        cells.forEach(function (c, j) { c.tabIndex = j === n ? 0 : -1; });
+      }
+
       function render() {
         var sel = parse();
         yEl.textContent = year;
-        cells.forEach(function (c) {
+        var stop = -1, now = -1;
+        cells.forEach(function (c, j) {
           var m = +c.getAttribute('data-m');
-          c.setAttribute('aria-pressed', sel && sel.y === year && sel.m === m ? 'true' : 'false');
-          if (year === today.getFullYear() && m === today.getMonth() + 1) c.setAttribute('data-now', '');
+          var on = !!(sel && sel.y === year && sel.m === m);
+          c.setAttribute('aria-pressed', on ? 'true' : 'false');
+          if (on) stop = j;
+          if (year === today.getFullYear() && m === today.getMonth() + 1) { c.setAttribute('data-now', ''); now = j; }
           else c.removeAttribute('data-now');
         });
+        rove(stop >= 0 ? stop : now >= 0 ? now : 0);
       }
 
       /* Anchored to the trigger, measured ONCE per open — never per frame.
@@ -707,9 +785,14 @@ textarea.inp{resize:vertical;min-height:5.5em}
         if (!w || !h) { requestAnimationFrame(place); return; }
         var left = Math.min(Math.max(8, r.right - w), innerWidth - w - 8);
         var top = r.bottom + 8;
-        if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+        var flipped = top + h > innerHeight - 8;
+        if (flipped) top = Math.max(8, r.top - h - 8);
         pop.style.left = left + 'px';
         pop.style.top = top + 'px';
+        /* the scale-in grows out of the trigger: its right edge, at the top
+           of the panel — or the bottom when it opened upwards */
+        var ox = Math.min(w, Math.max(0, r.right - left));
+        pop.style.transformOrigin = ox + 'px ' + (flipped ? '100%' : '0');
       }
 
       pop.addEventListener('beforetoggle', function (e) {
@@ -757,9 +840,9 @@ textarea.inp{resize:vertical;min-height:5.5em}
           if (n < 0) { year--; render(); n += 12; }
           else if (n > 11) { year++; render(); n -= 12; }
           e.preventDefault();
-          cells[n].focus();
-        } else if (e.key === 'Home') { e.preventDefault(); cells[0].focus(); }
-        else if (e.key === 'End') { e.preventDefault(); cells[11].focus(); }
+          rove(n); cells[n].focus();
+        } else if (e.key === 'Home') { e.preventDefault(); rove(0); cells[0].focus(); }
+        else if (e.key === 'End') { e.preventDefault(); rove(11); cells[11].focus(); }
       });
 
       addEventListener('resize', function () { if (pop.matches(':popover-open')) place(); });
@@ -797,8 +880,26 @@ textarea.inp{resize:vertical;min-height:5.5em}
       i.addEventListener('change', clear);
     });
     form.querySelectorAll('.js-group').forEach(function (g) {
-      g.addEventListener('change', function () { g.classList.remove('err'); });
+      g.addEventListener('change', function () { markGroup(g, ''); });
     });
+    /* A required group's error is written, not only a red ring (WCAG 3.3.1):
+       the note under it is named by the fieldset's aria-describedby. */
+    var GROUP_MSG = {
+      positions: 'Choose at least one position.',
+      current_status: 'Choose your current status.',
+      background: 'Choose the one that describes you.',
+      employment_type: 'Choose full-time or part-time.'
+    };
+    function markGroup(g, msg) {
+      var note = form.querySelector('#' + g.getAttribute('data-name') + 'Err');
+      g.classList.toggle('err', !!msg);
+      /* the state reaches every control in the group, not only the ring */
+      g.querySelectorAll('input').forEach(function (i) {
+        if (msg) i.setAttribute('aria-invalid', 'true');
+        else i.removeAttribute('aria-invalid');
+      });
+      if (note) { note.textContent = msg; note.hidden = !msg; }
+    }
 
     function groupEl(name) { return form.querySelector('.js-group[data-name="' + name + '"]'); }
     function groupCount(name) {
@@ -879,7 +980,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
       ['positions', 'current_status', 'background', 'employment_type'].forEach(function (name) {
         var g = groupEl(name);
         if (g && groupCount(name) === 0) {
-          g.classList.add('err'); problems++; if (!firstBad) firstBad = g;
+          markGroup(g, GROUP_MSG[name]); problems++; if (!firstBad) firstBad = g;
         }
       });
 
@@ -964,6 +1065,48 @@ textarea.inp{resize:vertical;min-height:5.5em}
       phoneEl._last = phoneEl.value;
     }
 
+    /* Funnel events. The tracker (public/js/track.js) listens for `cv:track`
+       on the form: apply_start on the first field focus, apply_section once as
+       each .ap-grp is completed, apply_submit when a valid submit goes out. */
+    function track(name, meta) {
+      try { form.dispatchEvent(new CustomEvent('cv:track', { bubbles: true, detail: { name: name, meta: meta || {} } })); } catch (err) {}
+    }
+    var started = false;
+    form.addEventListener('focusin', function (ev) {
+      if (started || !ev.target || !ev.target.matches || !ev.target.matches('input,textarea,select')) return;
+      started = true;
+      track('apply_start', {});
+    });
+    var doneSections = {};
+    var sections = Array.prototype.slice.call(form.querySelectorAll('.ap-grp'));
+    function sectionComplete(grp) {
+      var req = grp.querySelectorAll('[aria-required="true"]');
+      var groups = grp.querySelectorAll('.js-group');
+      if (!req.length && !groups.length) {
+        var f = grp.querySelectorAll('input:not([type="hidden"]):not([type="file"]),textarea');
+        return Array.prototype.some.call(f, function (c) { return c.type === 'checkbox' || c.type === 'radio' ? c.checked : (c.value || '').trim() !== ''; });
+      }
+      /* aria-required also sits on non-field elements (fieldsets, the drop zone):
+         those count as filled once something inside them is chosen. */
+      var ok = Array.prototype.every.call(req, function (c) {
+        if (typeof c.value === 'string' && c.tagName !== 'FIELDSET') return c.value.trim() !== '';
+        return !!c.querySelector('input:checked') || Array.prototype.some.call(
+          c.querySelectorAll('input:not([type="hidden"]),textarea,select'),
+          function (x) { return x.type === 'file' ? x.files && x.files.length : typeof x.value === 'string' && x.value.trim() !== ''; });
+      });
+      return ok && Array.prototype.every.call(groups, function (g) { return g.querySelector('input:checked'); });
+    }
+    function checkSections() {
+      sections.forEach(function (grp, i) {
+        if (doneSections[i] || !sectionComplete(grp)) return;
+        doneSections[i] = true;
+        var h = grp.querySelector('h2');
+        track('apply_section', { section: i + 1, name: h ? h.textContent.trim() : '' });
+      });
+    }
+    form.addEventListener('change', checkSections);
+    form.addEventListener('focusout', checkSections);
+
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       var res = validate();
@@ -974,12 +1117,18 @@ textarea.inp{resize:vertical;min-height:5.5em}
         alertEl.className = 'form-alert js-alert bad';
         if (res.firstBad && res.firstBad.getBoundingClientRect) {
           window.scrollTo({ top: window.pageYOffset + res.firstBad.getBoundingClientRect().top - 140, behavior: 'smooth' });
+          /* and move focus there, so a keyboard or screen-reader user lands
+             on the problem rather than staying on the button */
+          var target = res.firstBad.matches('input,textarea,select,[tabindex]')
+            ? res.firstBad : res.firstBad.querySelector('input,[tabindex]');
+          if (target && target.focus) target.focus({ preventScroll: true });
         }
         return;
       }
 
       alertEl.textContent = '';
       alertEl.className = 'form-alert js-alert';
+      track('apply_submit', {});
       /* A Turnstile token is single-use: once this submit fails for ANY reason
          the token is spent, and retrying with it would be rejected as a replay.
          Every failure path below funnels through here first. */
@@ -989,8 +1138,10 @@ textarea.inp{resize:vertical;min-height:5.5em}
           if (w && window.turnstile) window.turnstile.reset(w);
         } catch (err) {}
       };
+      var prevMinWidth = submitBtn.style.minWidth;
+      submitBtn.style.minWidth = submitBtn.offsetWidth + 'px';
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting…';
+      submitLabel.textContent = 'Submitting…';
 
       try {
         var response = await fetch(form.action, {
@@ -1016,7 +1167,7 @@ textarea.inp{resize:vertical;min-height:5.5em}
           Object.keys(data.errors).forEach(function (key) {
             var field = form.querySelector('[name="' + key + '"]');
             var g = groupEl(key);
-            if (g) g.classList.add('err');
+            if (g) markGroup(g, String(data.errors[key] || GROUP_MSG[key] || ''));
             else if (field && field.type !== 'file') markField(field, data.errors[key]);
             else if (key === 'resume') drop.classList.add('err');
           });
@@ -1030,7 +1181,8 @@ textarea.inp{resize:vertical;min-height:5.5em}
         // Spent either way — a fresh challenge for any retry.
         resetHuman();
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Application';
+        submitLabel.textContent = SUBMIT_TEXT;
+        submitBtn.style.minWidth = prevMinWidth;
       }
     });
   })();
@@ -1048,9 +1200,13 @@ textarea.inp{resize:vertical;min-height:5.5em}
    is left is one colour change. Scoped to this button only, so no other
    `.btn` on the site is affected. */
 .js-submit::before{content:none}
+/* one calm transition, colour only (pinned by e2e/design.spec.ts). The
+   press feedback is a scale applied instantly, not transitioned, so the
+   button still answers a press without a second moving part */
 .js-submit{transition:background .25s var(--ease),color .25s var(--ease)}
 .js-submit:hover{transform:none;background:hsl(var(--accent));
   color:hsl(var(--accent-foreground))}
-.js-submit:active{transform:none}
+.js-submit:active:not(:disabled){transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.js-submit:active:not(:disabled){transform:none}}
 .js-submit:disabled{opacity:.55}
 </style>

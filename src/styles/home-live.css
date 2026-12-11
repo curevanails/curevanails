@@ -1,0 +1,60 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Cure Và · the live homepage — what home.css does not have
+   ───────────────────────────────────────────────────────────────────────
+   home.css (the /preview-index layer) is imported as is. This file holds
+   only the rules the live page adds: the hero's form, the FAQ and the
+   location block. Tokens only, `hsl(var(--x))`; every block reads on
+   :root, .on-light and .on-olive. Motion is transform and opacity.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── hero: the form replaces the button, inside the first screen ──────── */
+.hero-form{width:min(100%,34rem)}
+.hero-form .wl{gap:.55rem}
+.hero-form .wl-msg:empty{min-height:0}
+.hero-form .wl-fine{color:hsl(var(--foreground))}
+.hero-form .wl-form .input{min-height:2.75rem}
+
+/* ── the lower waitlist block: the join column stays one sentence ─────── */
+.join-say b{color:hsl(var(--foreground))}
+
+/* ── FAQ — native <details>; a hairline list, one row per question ───── */
+.faq-list{max-width:52rem;border-top:1px solid var(--border-hairline)}
+.faq-item{border-bottom:1px solid var(--border-hairline)}
+.faq-item summary{list-style:none;display:flex;align-items:center;
+  justify-content:space-between;gap:1.5rem;min-height:3.5rem;padding-block:1rem;
+  cursor:pointer;font-weight:700;font-size:1.02rem;line-height:1.4;
+  color:hsl(var(--foreground))}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"";flex:none;width:.55rem;height:.55rem;
+  border-right:2px solid hsl(var(--accent));border-bottom:2px solid hsl(var(--accent));
+  transform:rotate(45deg);transition:transform .3s var(--ease-soft)}
+.faq-item[open] summary::after{transform:rotate(-135deg)}
+.faq-item summary:focus-visible{outline:2px solid hsl(var(--accent));outline-offset:4px;
+  border-radius:var(--radius-md)}
+.faq-a{max-width:56ch;padding-bottom:1.3rem;color:hsl(var(--muted-foreground))}
+@media (prefers-reduced-motion:reduce){.faq-item summary::after{transition:none}}
+
+/* ── location ────────────────────────────────────────────────────────── */
+.loc{display:grid;gap:clamp(1.8rem,4vw,3rem)}
+@media (min-width:960px){.loc{grid-template-columns:1.2fr .8fr;align-items:end}}
+.loc-body{display:grid;gap:1rem;align-content:start}
+.loc-addr{display:grid;gap:.15rem;font-style:normal;color:hsl(var(--muted-foreground))}
+.loc-addr b{color:hsl(var(--foreground));font-size:1.1rem}
+.loc-note{max-width:44ch;color:hsl(var(--muted-foreground))}
+.loc-note b{color:hsl(var(--foreground));margin-right:.4rem}
+.loc-cta{margin-top:.4rem}
+
+/* ── membership steps: a plain ordered list, no corner numbers ───────── */
+.how li::before{content:none}
+
+/* ── the phone's floating call to action must not cover the last lines ─ */
+@media (max-width:619px){body:has(.fab.on) main{padding-bottom:5rem}}
+
+/* ── FAQ, compact: under three approved answers, shown outright ───────── */
+.faq-mini-sec{padding-block:clamp(2rem,5vw,3.5rem)}
+.faq-mini-h{margin:0 0 1rem}
+.faq-mini{display:grid;gap:1.1rem 2.5rem;margin:0;max-width:52rem}
+@media (min-width:720px){.faq-mini{grid-template-columns:1fr 1fr}}
+.faq-mini-row{display:grid;gap:.3rem;margin:0}
+.faq-mini dt{font-weight:700;font-size:1rem;color:hsl(var(--foreground))}
+.faq-mini dd{margin:0;max-width:44ch;color:hsl(var(--muted-foreground))}

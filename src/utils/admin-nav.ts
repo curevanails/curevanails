@@ -20,7 +20,7 @@ function workerVar(name: string): string | undefined {
 }
 
 /** Sidebar keys — one per admin page. */
-export type AdminActive = "dashboard" | "recruit" | "waitlist" | MailActive;
+export type AdminActive = "dashboard" | "recruit" | "waitlist" | "analytics" | MailActive;
 
 export interface AdminNav {
 	/** Mount prefix: "" on the admin Worker, "/admin" elsewhere. */
@@ -31,6 +31,8 @@ export interface AdminNav {
 	recruit: string;
 	/** Waitlist table. */
 	waitlist: string;
+	/** First-party analytics. */
+	analytics: string;
 	/** Email dashboard mount. */
 	mail: string;
 	/** R2 resume download endpoint. */
@@ -48,6 +50,7 @@ export function adminNav(): AdminNav {
 		home: base || "/",
 		recruit: `${base}/recruit`,
 		waitlist: `${base}/waitlist`,
+		analytics: `${base}/analytics`,
 		mail: `${base}/mail`,
 		file: `${base}/file`,
 		update: `${base}/update`,

@@ -20,6 +20,9 @@
  */
 
 import { env as workerEnv } from "cloudflare:workers";
+import { OFFER } from "../data/offer";
+import { STUDIO } from "../data/studio";
+import { ENABLED } from "../data/flags";
 import { ensureEmailSchema } from "./email-db";
 import { createMailer, type Mailer } from "./email/mailer";
 import {
@@ -42,6 +45,10 @@ export interface WaitlistSubscriber {
 	id: string;
 	email: string;
 	unsubscribeToken: string;
+	/** Their referral code. Read from the row when the caller did not pass it. */
+	refCode?: string | null;
+	/** Optional first name. Read from the row when the caller did not pass it. */
+	firstName?: string | null;
 }
 
 /**
@@ -56,12 +63,22 @@ async function sendWelcome(
 	template: CampaignTemplate,
 	sub: WaitlistSubscriber,
 ): Promise<void> {
-	// No name column on the waitlist — `sendOne` falls back to "there".
+	const firstName = (sub.firstName ?? "").trim();
 	const recipient: Recipient = {
 		id: sub.id,
 		email: sub.email,
-		name: null,
+		name: firstName || null,
 		unsubscribe_token: sub.unsubscribeToken,
+	};
+	// Optional lines render only when their fact is set (null renders nothing).
+	const refCode = (sub.refCode ?? "").trim();
+	const extraVars: Record<string, unknown> = {
+		// `name` falls back to "there", so the template uses `first_name`, which
+		// stays empty without a real name.
+		first_name: firstName,
+		ref_url: ENABLED.referral && refCode ? `${PUBLIC_SITE_URL}/r/${encodeURIComponent(refCode)}` : "",
+		offer_line: OFFER.waitlistPromise ?? "",
+		postal_address: STUDIO.postalAddressForEmail ?? "",
 	};
 	// Stamped BEFORE the send, so a failure still counts as an attempt and the
 	// scheduled catch-up backs off instead of hammering the same address.
@@ -70,7 +87,7 @@ async function sendWelcome(
 		template,
 		recipient,
 		baseUrl: PUBLIC_SITE_URL,
-		extraVars: {},
+		extraVars,
 	});
 	await markWelcomeEmailSent(db, sub.id);
 }
@@ -124,6 +141,24 @@ export async function sendWaitlistWelcome(
 		return;
 	}
 
+	// Callers hand over id, email and token; the referral code and first name
+	// are read from the row so the welcome carries them whoever called.
+	if (sub.refCode === undefined || sub.firstName === undefined) {
+		try {
+			const row = await db
+				.prepare("SELECT ref_code, first_name FROM waitlist WHERE id = ?")
+				.bind(sub.id)
+				.first<{ ref_code: string | null; first_name: string | null }>();
+			sub = {
+				...sub,
+				refCode: sub.refCode ?? row?.ref_code ?? null,
+				firstName: sub.firstName ?? row?.first_name ?? null,
+			};
+		} catch (err) {
+			console.warn("waitlist welcome: could not read ref_code/first_name", err);
+		}
+	}
+
 	try {
 		await sendWelcome(mailer, db, template, sub);
 	} catch (err) {
@@ -153,7 +188,13 @@ export const WELCOME_RETRY_INTERVAL_MS = 15 * 60 * 1000;
 
 /** Convert a DB row into the shape `sendWelcome` wants. */
 function toSubscriber(row: UnwelcomedSubscriber): WaitlistSubscriber {
-	return { id: row.id, email: row.email, unsubscribeToken: row.unsubscribe_token ?? "" };
+	return {
+		id: row.id,
+		email: row.email,
+		unsubscribeToken: row.unsubscribe_token ?? "",
+		refCode: row.ref_code,
+		firstName: row.first_name,
+	};
 }
 
 export async function sendPendingWelcomes(

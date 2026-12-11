@@ -36,7 +36,7 @@ export function turnstileSiteKey(): string {
 	return envStr("TURNSTILE_SITE_KEY");
 }
 
-export type TurnstileResult = { ok: true } | { ok: false; error: string };
+export type TurnstileResult = { ok: true } | { ok: false; error: string; check: true };
 
 /**
  * Verify a widget token against Cloudflare. `ip` should be CF-Connecting-IP.
@@ -59,7 +59,7 @@ export async function verifyTurnstile(
 		return { ok: true };
 	}
 
-	if (!token) return { ok: false, error: "Please complete the human check." };
+	if (!token) return { ok: false, error: "Please complete the human check.", check: true };
 
 	const body = new FormData();
 	body.append("secret", secret);
@@ -77,5 +77,5 @@ export async function verifyTurnstile(
 	} catch (err) {
 		console.error("turnstile: siteverify unreachable", err);
 	}
-	return { ok: false, error: "Please complete the human check." };
+	return { ok: false, error: "Please complete the human check.", check: true };
 }

@@ -121,6 +121,9 @@ tables.
 | `contact_consent` | INTEGER NOT NULL DEFAULT 0 | `1`/`0` |
 | `status` | TEXT NOT NULL DEFAULT 'new' | staff-managed: `new`/`pending`/`contacted`/`deal` |
 | `notes` | TEXT | staff-managed recruiter notes |
+| `utm_source` / `utm_medium` / `utm_campaign` | TEXT | nullable; attribution from the page URL (sanitised by `cleanAttr`: 80 characters, `[A-Za-z0-9._-]`) |
+| `referrer_host` | TEXT | nullable; host only, never our own origin |
+| `interview_email_sent_at` | TEXT | nullable; stamped when `tpl-recruit-interview` is sent |
 
 ### R2 — `MEDIA` bucket
 
@@ -159,6 +162,19 @@ admin view (`admin/index.astro`) together, then redeploy all three
 > dashboard. A fresh deploy will not recreate them.
 
 ---
+
+### Attribution and funnel events
+
+The apply form carries `utm_*` and `referrer_host` in hidden fields (the same
+`readAttribution()` the waitlist uses) and stores them on the row, so
+`/admin/analytics` can count applications by channel. It also dispatches
+`cv:track` CustomEvents on the form, which `public/js/track.js` forwards to
+`POST /api/event`: `apply_start` (first field focus), `apply_section` (each
+`.ap-grp` completed) and `apply_submit` (a valid submit goes out). Keep the
+`.js-*` hooks and `.ap-grp` groups: the e2e suite and the tracker use them.
+
+Moving a row to status `contacted` can send the interview email
+(`tpl-recruit-interview`); see [`ADMIN.md`](ADMIN.md) section 8.
 
 ## 6. Changing the form — checklist
 

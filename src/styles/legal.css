@@ -1,0 +1,36 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Cure Và · legal pages (/privacy, /terms)
+   Plain reading column on the paper ground. Every value is a
+   hsl(var(--token)) or one of the two hairline tokens: nothing here names
+   a colour, so the page works on both grounds.
+   ═══════════════════════════════════════════════════════════════════════ */
+.legal{max-width:68ch;margin-inline:auto}
+.legal h1{font-size:clamp(2.05rem,4.6vw,3.4rem);margin-bottom:1.1rem;text-wrap:balance}
+.legal-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.1rem;
+  margin-bottom:clamp(1.6rem,3.5vw,2.4rem);font-size:.95rem;
+  color:hsl(var(--muted-foreground))}
+.legal-draft{display:inline-block;padding:.3rem .8rem;border:1px solid hsl(var(--foreground));
+  border-radius:999px;font-size:.78rem;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:hsl(var(--foreground))}
+.legal-lede{font-size:clamp(1.05rem,1.2vw,1.18rem);line-height:1.7;
+  margin-bottom:clamp(2rem,4vw,3rem);text-wrap:pretty}
+.legal h2{font-size:clamp(1.4rem,2.2vw,1.8rem);line-height:1.2;margin:0 0 .8rem;
+  text-wrap:balance}
+.legal-sec{padding-top:clamp(1.8rem,3.5vw,2.6rem);margin-top:clamp(1.8rem,3.5vw,2.6rem);
+  border-top:1px solid var(--border-hairline)}
+.legal p,.legal li{font-size:1.0625rem;line-height:1.7;text-wrap:pretty}
+.legal p{max-width:68ch;margin:0}
+.legal p+p,.legal p+ul,.legal ul+p{margin-top:1em}
+.legal ul{padding-left:1.25rem;margin:0}
+.legal li+li{margin-top:.45em}
+.legal li::marker{color:hsl(var(--accent))}
+.legal a{color:hsl(var(--accent));text-decoration:underline;text-underline-offset:.2em}
+.legal a:hover,.legal a:focus-visible{color:hsl(var(--foreground))}
+.legal-proposed{font-weight:600}
+.legal-toc{margin:0 0 clamp(2rem,4vw,3rem);padding:1.1rem 1.3rem;
+  border:1px solid var(--border-hairline);border-radius:var(--radius-md)}
+.legal-toc p{font-size:.8rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:hsl(var(--muted-foreground));margin-bottom:.5rem}
+.legal-toc ol{margin:0;padding-left:1.25rem;columns:2 16rem;column-gap:2rem}
+.legal-toc li{font-size:.98rem;line-height:1.5;break-inside:avoid}
+.legal-toc a{display:inline-flex;align-items:center;min-height:44px}

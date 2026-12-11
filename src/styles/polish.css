@@ -1,0 +1,129 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Cure Và · chrome polish
+   ───────────────────────────────────────────────────────────────────────
+   THIS REPO'S OWN LAYER over the shared chrome (nav, menu panel, buttons,
+   footer, curtain, cursor) — loaded by both layouts right after
+   rhythm.css. design/version-h/css/ stays byte-for-byte upstream, so every
+   fix the 2026-11 audit asked of the chrome is an override here, with the
+   reason next to it. Tokens only: hsl(var(--token)), never a colour.
+
+   HOOKS FOR PAGE ENTRANCES (set on <html> by the layouts' inline scripts;
+   upstream's runtime adds no "ready" class of its own):
+     html.pre-wait   the curtain is up. JavaScript only, so a rule gated on
+                     it can never strand content with scripting off.
+     html.pre-done   the curtain is lifting or was skipped. Added the moment
+                     the runtime adds #pre.gone, at once on a repeat view,
+                     at once under reduced motion, and at 2.4s regardless
+                     (when 04-motion.css lifts it by itself). Start a hero
+                     entrance on this, e.g.
+                       html.pre-wait .hero-x{animation-play-state:paused}
+     html.pre-skip   this view skipped the curtain (second page or later).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1 · the curtain, once per session ────────────────────────────────
+   It locked the scroll for ~1s on EVERY page view. The head script marks a
+   repeat view and a script straight after #pre removes it before the
+   runtime looks (the runtime returns early with no #pre, so no scroll
+   lock) — the same move /coming-soon makes for its first-visit dialog.
+   This rule only covers the paint between the two. */
+.pre-skip #pre{display:none!important}
+
+/* ── 2 · buttons ──────────────────────────────────────────────────────
+   04-motion.css gives [data-mag] `transition:translate 0s`, which at equal
+   specificity and later in the cascade REPLACES .btn's whole list — so on
+   every magnetic button the colour and the lift snapped while the fill
+   still rose over .55s. Restate .btn's list with the magnet's translate in
+   front; the leave state keeps upstream's .45s spring back. */
+[data-mag]{transition:translate 0s,transform .5s var(--ease),color .45s var(--ease),
+  box-shadow .5s var(--ease)}
+[data-mag].mag-out{transition:translate .45s var(--ease),transform .5s var(--ease),
+  color .45s var(--ease),box-shadow .5s var(--ease)}
+
+/* Press feedback. Upstream's :active only drops the lift; a press should
+   answer under the finger, and fast. The magnet's translate stays instant. */
+.btn:active{transform:scale(.97);transition-duration:120ms}
+[data-mag]:active{transition-duration:0s,120ms,120ms,120ms}
+.btn--link:active{transform:none}
+
+/* Hover belongs to pointers that hover. On touch a tap leaves :hover stuck
+   on the button, so it stayed lifted and filled after the finger left.
+   Each variant's resting colour is restated because the hover changed it;
+   keyboard focus keeps the fill (:focus-visible is excluded throughout). */
+@media (hover:none){
+  .btn:hover:not(:focus-visible){transform:none;color:hsl(var(--primary-foreground))}
+  .btn:hover:not(:focus-visible)::before{transform:translate3d(0,101%,0)}
+  .btn:hover:not(:focus-visible) .arw{transform:none}
+  .btn--secondary:hover:not(:focus-visible){color:hsl(var(--secondary-foreground))}
+  .btn--outline:hover:not(:focus-visible){color:hsl(var(--foreground));
+    box-shadow:inset 0 0 0 1.4px var(--border-hairline)}
+  .btn--ghost:hover:not(:focus-visible){color:hsl(var(--foreground))}
+  .btn--link:hover:not(:focus-visible){color:hsl(var(--accent));text-decoration:none}
+  /* `.foot a` sets the footer button's colour (05-chrome.css's documented
+     landmine) — rest it where that rule rests it */
+  .foot .btn:hover:not(:focus-visible){color:hsl(var(--muted-foreground))}
+  .foot a:hover:not(:focus-visible){transform:none}
+}
+
+/* ── 3 · a visible focus on text fields ───────────────────────────────
+   03-components.css and the pages zero the outline on .input/.inp/
+   .search-input:focus and rely on an underline, which palette-stone.css
+   thickens to 2px of --ring. Keep that underline and add the ring every
+   other control already has (WCAG 2.4.7). `html :is()` rather than
+   `:where()`: it has to outrank `.inp:focus{outline:0}` (0,2,0), which a
+   page's own <style> loads after this file. */
+html :is(.input,.inp,.search-input,input:not([type]),input[type=email],input[type=text],input[type=tel],
+  input[type=search],textarea):focus-visible{outline:2px solid hsl(var(--ring));outline-offset:3px}
+
+/* ── 4 · the invisible details ────────────────────────────────────────
+   The browser's blue selection and grey tap flash are the two places the
+   platform's colours still showed through. */
+::selection{background:hsl(var(--accent) / .3);color:inherit}
+a,button,label,summary{-webkit-tap-highlight-color:transparent}
+
+/* ── 7 · skip link ────────────────────────────────────────────────────
+   First stop on every page; off-screen until focused. Above the curtain
+   (#pre is z-index 120) so it is usable while that is still up. */
+.skip{position:fixed;top:.75rem;left:.75rem;z-index:130;padding:.8em 1.2em;
+  border-radius:999px;font-size:.83rem;font-weight:700;text-decoration:none;
+  background:hsl(var(--primary));color:hsl(var(--primary-foreground));
+  box-shadow:var(--shadow-btn);transform:translate3d(0,-200%,0);
+  transition:transform .3s var(--ease)}
+.skip:focus,.skip:focus-visible{transform:none;outline:2px solid hsl(var(--ring));outline-offset:3px}
+/* main takes focus from the skip link (tabindex=-1); it is not a control,
+   so it shows no ring */
+#top:focus{outline:0}
+
+/* ── 8 · footer headings ──────────────────────────────────────────────
+   The columns were <h4> straight after each page's <h2>: a skipped level
+   on every page. They are <h2 class="foot-h"> now; this is upstream's
+   `.foot h4` (05-chrome.css) on the new element — 02-base.css styles
+   h1–h4 alike, so only these declarations differ — at .72rem instead of
+   .66rem (10.6px). `--sage` is hsl(var(--accent)), written as the token. */
+.foot .foot-h{font-size:.72rem;font-family:Manrope,sans-serif;font-weight:800;letter-spacing:.2em;
+  text-transform:uppercase;color:hsl(var(--accent));margin-bottom:.9rem}
+@media (max-width:640px){.foot .foot-h{font-size:.74rem}}   /* version-h-mobile.css's tier */
+
+/* ── 10 · the cursor ring only where there is a mouse ─────────────────
+   Upstream shows #cur on (pointer:fine) alone, so a device reporting a
+   fine pointer without hover (and narrow captures driven by a synthetic
+   mouse) drew the ring parked at one spot. The runtime's `cursor:none` is
+   lifted with it, or the page would have no pointer at all. */
+@media not ((hover:hover) and (pointer:fine)){
+  #cur{display:none!important}
+  html.cursor-on,html.cursor-on *{cursor:revert!important}
+}
+
+/* ── 11 · nothing in the chrome under 11px ────────────────────────────
+   The wordmark's "Nail Therapy" was .6rem (9.6px). */
+.mark i{font-size:.7rem}
+
+/* ── 12 · the menu leaves faster than it arrives ──────────────────────
+   Opening is a reveal and earns its .8s and its staggered links; closing
+   is the visitor getting out of the way, and waited the same .8s behind
+   the same stagger. */
+#menuPanel:not(.on){transition-duration:.38s}
+#menuPanel:not(.on) .mp-list a{transition-delay:0s}
+#menuPanel:not(.on) .mp-side{transition-delay:0s}
+
+/* ── the nav "Menu" button: a 44px target (the system's own rule is ~32px) ─ */
+.nav .burger{min-height:44px;min-width:44px}

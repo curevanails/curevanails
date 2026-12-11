@@ -30,7 +30,7 @@ const { title, subtitle, active, logoutHref } = Astro.props;
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1.0" name="viewport" />
 		<meta name="robots" content="noindex, nofollow" />
-		<title>{title} · CureVà Admin</title>
+		<title>{title} · Cure Và Admin</title>
 		<script is:inline src="https://cdn.tailwindcss.com?plugins=forms"></script>
 		<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap" rel="stylesheet" />
 		<link
@@ -42,7 +42,7 @@ const { title, subtitle, active, logoutHref } = Astro.props;
 				font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
 				vertical-align: middle;
 			}
-			body { background: #f9fafb; }
+			body { background: #F5F1E8; }
 			/* Sidebar mobile drawer */
 			@media (max-width: 1023px) {
 				#sidebar { transform: translateX(-100%); }
@@ -56,9 +56,17 @@ const { title, subtitle, active, logoutHref } = Astro.props;
 					extend: {
 						colors: {
 							brand: {
-								25: "#f2f7ff", 50: "#ecf3ff", 100: "#dde9ff", 200: "#c2d6ff",
-								300: "#9cb9ff", 400: "#7592ff", 500: "#465fff", 600: "#3641f5",
-								700: "#2a31d8", 800: "#252dae", 900: "#262e89", 950: "#161950",
+								// TRIAL palette "Stone" — olive in place of TailAdmin's blue
+								25: "#F6F7F3", 50: "#EEF0E9", 100: "#DFE3D6", 200: "#C6CDB9",
+								300: "#A6B096", 400: "#8C977B", 500: "#6B7560", 600: "#555E4B",
+								700: "#454D3D", 800: "#383F32", 900: "#2E3429", 950: "#1B1F18",
+							},
+							// warm stone in place of the cool blue-grey (white on brand-500 4.8:1,
+							// gray-500 4.9:1 on the #F5F1E8 page, gray-400 4.7:1 on white)
+							gray: {
+								25: "#FBF9F5", 50: "#F5F1E8", 100: "#EDE7DB", 200: "#E3DACA",
+								300: "#CFC4B1", 400: "#7A7368", 500: "#6E6860", 600: "#58564F",
+								700: "#45433F", 800: "#2D2D2D", 900: "#232323", 950: "#1A1A1A",
 							},
 						},
 						fontFamily: { sans: ["Outfit", "sans-serif"] },

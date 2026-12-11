@@ -80,7 +80,7 @@ cooperate without any cross-service API calls.
 
 | Worker | Repo · config | Root `/` serves | `*_STANDALONE` | Extra binding |
 | --- | --- | --- | --- | --- |
-| **curevanails** | this repo · `wrangler.jsonc` | marketing landing + blog | — | KV `SESSION`, `EMAIL` |
+| **curevanails** | this repo · `wrangler.jsonc` | 302 → `/coming-soon` (the homepage when `HOME_MODE=home`) + blog | — | KV `SESSION`, `EMAIL` |
 | **getready** | this repo · `wrangler.getready.jsonc` | `/getready` waitlist landing | `GETREADY_STANDALONE` | `EMAIL` |
 | **admin** | this repo · `wrangler.admin.jsonc` | rewrites `/` → `/admin` | `ADMIN_STANDALONE` | `EMAIL`, Cron `*/5` |
 | **notify** | `notifications-service` · `wrangler.jsonc` | email dashboard | — | KV `SESSION`, Cron `*/5` |
@@ -316,6 +316,26 @@ erDiagram
         TEXT unsubscribe_token UK
         TEXT email_status "active|unsubscribed|bounced|complained"
         TEXT discount_code
+        TEXT ref_code UK "8 chars, no look-alikes"
+        TEXT referred_by
+        TEXT utm_source "also utm_medium/campaign/content"
+        TEXT referrer_host
+        TEXT landing_path
+        TEXT first_name "profile step"
+        TEXT interests "JSON array"
+        TEXT postcode
+        TEXT profile_token "profile_token_expires_at, profile_completed_at"
+    }
+    analytics_events {
+        INTEGER id PK
+        TEXT ts
+        TEXT day
+        TEXT kind "pageview|event"
+        TEXT name
+        TEXT path
+        TEXT ref_host
+        TEXT utm_source
+        TEXT visitor "daily salted hash"
     }
     email_templates {
         TEXT id PK
@@ -373,14 +393,21 @@ is no migration step. See `src/utils/recruit-db.ts`, `waitlist-db.ts`,
 ```
 src/
 ├─ middleware.ts               Worker routing (getready/admin) + admin auth gate
+├─ data/                       studio.ts (STUDIO facts, CLAIMS), flags.ts (ENABLED), offer.ts, faq.ts, products.ts, menu.ts, opening.ts
 ├─ pages/
-│  ├─ index.astro              CureVà marketing landing (standalone design system)
+│  ├─ index.astro              302 → /coming-soon, or the homepage when HOME_MODE=home
 │  ├─ recruit.astro            Careers page → links to /recruit/apply
 │  ├─ recruit/apply.astro      The Hiring Form (client validation + fetch submit)
 │  ├─ api/recruit.ts           Intake: validate → R2 → D1 → recruit emails
 │  ├─ admin/                   Dashboard, login, logout, file.ts (R2 dl), update.ts
+│  ├─ home.astro               The homepage (/home; served at / behind HOME_MODE)
+│  ├─ privacy.astro, terms.astro
+│  ├─ r/[code].ts              Referral link → /?ref=CODE
+│  ├─ site-map.xml.ts          The real sitemap (middleware rewrites /sitemap.xml to it)
+│  ├─ api/waitlist.ts, api/waitlist/profile.ts, api/event.ts
 │  └─ getready.astro           Waitlist landing (email capture)
 ├─ utils/
+│  ├─ waitlist-db.ts, attribution.ts, analytics.ts, disposable-domains.ts
 │  ├─ recruit-db.ts            job_applications schema + option vocabularies
 │  ├─ recruit-emails.ts        recruiter alert + candidate ack (system templates)
 │  ├─ app-settings.ts          shared key/value store (recruit_notify_to)
@@ -390,7 +417,10 @@ src/
 │  ├─ email/ses-client.ts      the SES fallback transport
 │  ├─ email/send-service.ts    sendOne (render + log + send)
 │  └─ admin-auth.ts            signed-cookie session helpers
-└─ e2e/                        Playwright suites (recruit-apply, admin)
+├─ components/vh/              WaitlistForm, ShareLink, ProfileStep, Faq, Location, LocalBusinessLd, …
+public/js/track.js             first-party click + CustomEvent tracker
+scripts/                       owner-run SQL: waitlist-v2, analytics, email-templates-r1, cms-cleanup
+└─ e2e/                        Playwright suites (see TESTING.md)
 ```
 
 ---
@@ -402,10 +432,67 @@ src/
 | [`RECRUIT.md`](RECRUIT.md) | Hiring-Form field contract, validation, D1 columns, R2 layout |
 | [`ADMIN.md`](ADMIN.md) | Recruit admin dashboard, auth, `/admin/file`, `/admin/update` |
 | [`mail/EMAIL.md`](mail/EMAIL.md) | Email infra: Cloudflare Email Service transport, SES fallback, templates, SNS webhook, suppression |
-| [`TESTING.md`](TESTING.md) | Playwright E2E suite + the deploy pipeline |
+| [`TESTING.md`](TESTING.md) | Playwright E2E suite, truth gates, accessibility, the deploy pipeline |
 | [`DESIGN.md`](DESIGN.md) | getready waitlist landing design |
 | notify repo `docs/ARCHITECTURE.md` | The email service in depth (campaigns, SNS, unsubscribe) |
 
 > **Rendering the diagrams:** every diagram above is a Mermaid code block, which
 > GitHub, VS Code (with the Mermaid extension), and most Markdown viewers render
 > natively. No build step required.
+
+---
+
+## 11. R1 additions (waves 0–2)
+
+**Data and flags.** Facts the site states live in `src/data/studio.ts`
+(`STUDIO`: name, `legalName`, address, hours, socials; `CLAIMS`: switches for
+unconfirmed copy, default true pending client review, see
+[`content-review.md`](content-review.md)), `src/data/offer.ts` (`OFFER`: the
+waitlist benefits and fine print), `faq.ts`, `products.ts` and `menu.ts`. A
+`null` value or a `false` claim renders nothing. Feature switches are in
+`src/data/flags.ts` (`ENABLED`), kept apart because it imports
+`cloudflare:workers`; they read Worker vars on each access: `FEATURE_REFERRAL`,
+`FEATURE_PROFILE_STEP`, `FEATURE_JOURNAL` (off only when exactly `"false"`) and
+`HOME_MODE=home` (default off).
+
+**Routing.** `/` still 302s to `/coming-soon` with the query string kept (so UTM
+and `?ref=` survive). With `HOME_MODE=home`, `index.astro` serves the homepage at
+`/` and `/home` 301s to `/`. `/sitemap.xml` is rewritten in the middleware to
+`src/pages/site-map.xml.ts` on all three Workers (EmDash's own sitemap is
+empty). Waitlist-result pages send `Cache-Control: no-store`.
+
+**Waitlist v2.** `/api/waitlist` stores attribution (`utm_*`, `referrer_host`,
+`landing_path`), an optional `referred_by` code, and a `ref_code` for the new
+member; it rejects disposable email domains (`disposable-domains.ts`) and
+returns a short-lived profile token. `/api/waitlist/profile` saves first name,
+interests and postcode against that token. `/r/<code>` 302s to `/?ref=<CODE>`.
+The `cv_wl` cookie (the one cookie the site sets) carries the token so the
+success panel, share link and profile step work with JavaScript off. The
+columns are added lazily by `ensureWaitlistSchema`; `scripts/waitlist-v2.sql`
+is the same change for the remote database. The `WaitlistForm` component takes
+an `idPrefix`, so a page can hold several forms.
+
+**Analytics.** `analytics_events` (lazy; `scripts/analytics.sql`), page views
+recorded in middleware through `waitUntil`, `POST /api/event`,
+`public/js/track.js` (`data-ev` clicks and `cv:track` CustomEvents),
+`/admin/analytics`, a 400-day prune in the admin cron. Cookieless; honours
+`Sec-GPC` and `DNT`; needs the `ANALYTICS_SALT` secret in production (details in
+[`ADMIN.md`](ADMIN.md) section 8).
+
+**Email.** `tpl-welcome` and `tpl-recruit-ack` were rebuilt in the Stone palette;
+`tpl-recruit-interview` is sent when an application moves to "contacted".
+`upgradeKnownTemplates` replaces the two stale seeded bodies on first run and
+**never deletes**; the deletes live in the owner-run
+`scripts/email-templates-r1.sql`. `FROM_NAME` is "Cure Và". See
+[`mail/EMAIL.md`](mail/EMAIL.md).
+
+**Pages and chrome.** `/privacy` and `/terms` (a draft pending legal review
+while `STUDIO.legalName` is null), icons, a footer built from `STUDIO`, and the
+`LocalBusinessLd` structured-data component (no hours, founding date or
+`ReserveAction`; the studio is closed). The holding-page dialog is dismissible
+(PO decision, `docs/product/03-po-review.md` section 5).
+
+**Release (owner-run, in this order).** D1 backup; `scripts/cms-cleanup.sql`;
+`scripts/waitlist-v2.sql`; `scripts/analytics.sql`; `scripts/email-templates-r1.sql`;
+set `ANALYTICS_SALT` on all three Workers; deploy `admin`, then `curevanails`,
+then `getready`.

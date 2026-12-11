@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { execSync as execSyncNode } from "node:child_process";
 
 /**
  * Shared fixtures + helpers for the CureVà E2E suite.
@@ -24,9 +26,13 @@ export const RESUME_FILE = {
 	buffer: Buffer.from("%PDF-1.4\nCureVa E2E test resume\n%%EOF\n"),
 };
 
-/** A unique, teardown-matchable email. Email is optional on this form. */
+/**
+ * A unique, teardown-matchable email: `e2e+<uuid>@example.test`. Teardown
+ * deletes waitlist rows matching `e2e+%@example.test`. Email is optional on
+ * the recruit form.
+ */
 export function e2eEmail(): string {
-	return `e2e+${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+	return `e2e+${randomUUID()}@example.test`;
 }
 
 /** `YYYY-MM` a few years out — the graduation field is a native month input. */
@@ -167,4 +173,19 @@ export function devVar(name: string): string | undefined {
 		// No .dev.vars (e.g. CI) — caller decides whether to skip.
 	}
 	return undefined;
+}
+
+/**
+ * `execSync` for `wrangler d1 execute --local`, retried while the preview
+ * Worker holds the local SQLite lock (SQLITE_BUSY under parallel workers).
+ */
+export function execRetry(cmd: string, opts: { encoding: "utf8" } & Record<string, unknown> = { encoding: "utf8" }): string {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			return execSyncNode(cmd, { ...opts, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) as unknown as string; // stderr piped so a lock error is seen and retried
+		} catch (err) {
+			if (attempt >= 6 || !/SQLITE_BUSY|database is locked/i.test(String((err as { stderr?: unknown }).stderr ?? err))) throw err;
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250 * (attempt + 1));
+		}
+	}
 }

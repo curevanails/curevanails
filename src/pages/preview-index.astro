@@ -1,0 +1,535 @@
+---
+/**
+ * /preview-index — the homepage, at a URL you can open before launch.
+ *
+ * The site root 302s to /coming-soon until the studio opens, so the
+ * homepage has no address of its own yet; this is it. It is noindex and
+ * robots-disallowed: an unlaunched homepage must not compete with
+ * /coming-soon for the brand's name.
+ *
+ * PORTED (2026-11-16) from the design build's single 225KB document
+ * (cureva-ui, dist/public/version-h/index.html), which used to be served
+ * verbatim from src/pages/_preview-index.html. It now runs on the VersionH
+ * layout like every other marketing page, so it shares the real nav,
+ * menu panel, footer and theme, and its own sections live in
+ * src/styles/home.css and src/scripts/home.js.
+ *
+ * The layout pass that came with the port (see docs/DESIGN.md if it is
+ * ever written up; the decisions are in home.css's header):
+ *   · reading order: hero → manifesto → promises → founder → WAITLIST →
+ *     difference → the room and the nail → menu and membership →
+ *     careers → closing strip ("How a visit goes" is hidden by SHOW_VISIT)
+ *   · the waitlist is a lead section straight after the founder, not a
+ *     card at 89% of the page
+ *   · menu, bundles and membership are one chapter, read off
+ *     src/data/menu.ts (the client's own menu PDF); the "build your
+ *     ritual" tool and its "Book this ritual" buttons are gone — booking
+ *     does not exist yet
+ *   · the air and the anatomy sections are one chapter
+ *   · careers links to /recruit; the opening date comes from
+ *     src/data/opening.ts; no "10% off" until the client confirms it
+ */
+import VersionH from "../layouts/VersionH.astro";
+import WaitlistForm from "../components/vh/WaitlistForm.astro";
+import { OPENING_DAY } from "../data/opening";
+import { OFFER } from "../data/offer";
+import {
+	SERVICES, DUETS, TRIOS, DUET_SAVING, TRIO_SAVING,
+	ENHANCEMENTS, ENHANCEMENT_PRICE, TIERS, HOW_IT_WORKS,
+} from "../data/menu";
+import "../styles/home.css";
+import homeScript from "../scripts/home.js?url";
+
+export const prerender = false;
+
+/* A preview of unreleased work: never cached at the edge, never indexed. */
+Astro.response.headers.set("cache-control", "no-store");
+Astro.response.headers.set("x-robots-tag", "noindex, nofollow");
+
+/* TEMPORARILY HIDDEN (2026-12-01, client request): the "How a visit goes"
+   sideways section. Flip to true to bring it back; markup, VISIT data and
+   CSS are kept untouched. */
+const SHOW_VISIT = false;
+
+const VISIT = [
+	{ n: "01", step: "Arrive", h: "Come straight in.", say: "A front room facing the window and the greenery, and the person who will do your service meets you in it.", tag: "Front room", img: ["/img/d-lounge.webp", 1600, 900, "A low-lit lounge with a single plant"] },
+	{ n: "02", step: "Recline", h: "The chair does the holding.", say: "It takes your legs above your heart and lets your back go. Nothing in the hour asks you to sit up again.", tag: "Full recline", img: ["/img/d-rest.webp", 1400, 933, "A person resting with their eyes closed"] },
+	{ n: "03", step: "Hands", h: "Your own nail, shaped.", say: "Done dry and warm the whole way through, on the nail you walked in with.", tag: "45 min", img: ["/img/d-work.webp", 1400, 2488, "A technician shaping a natural nail"] },
+	{ n: "04", step: "Skin", h: "Skin, at the same time.", say: "Your face is worked on while your hands are. You do not sit up and you do not change rooms.", tag: "60 min", img: ["/img/d-facial.webp", 1300, 1949, "Skin being treated, close and calm"] },
+	{ n: "05", step: "Eyes", h: "A lift and a tint.", say: "Eyes closed for the last stretch of it, and then nothing to do to them for weeks.", tag: "45–60 min", img: ["/img/d-lash.webp", 1200, 1600, "Lashes lifted and tinted, eyes closed"] },
+	{ n: "06", step: "Leave", h: "Nothing to wash off.", say: "You go back to your day straight from the chair.", tag: "Done", img: ["/img/d-nails-d.webp", 1200, 1797, "A finished, bare manicure"] },
+] as const;
+
+const QUOTE = "“My journey into motherhood inspired Cure Và and a healthier approach to nail care. I wanted to create a calm, non-toxic space where clients can relax and our team can feel safe, valued, and supported.”".split(" ");
+
+/* Promises (option C): an arched photo in the centre, seven promises around it.
+   side = column on desktop (l/r of the photo, c under it); out = the two middle
+   items, nudged outward so the sides curve. Areas are set by CSS (.pc-pt--*). */
+const ICON = (d: string) => `<svg viewBox="0 0 48 48" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONS: Record<string, string> = {
+	toxic: ICON('<path d="M20 6h8M21.5 6v12L11 37a3 3 0 0 0 2.6 4.5h20.8A3 3 0 0 0 37 37L26.5 18V6"/><path d="M19 35c0-4.5 3.5-7 9-7 0 4.5-3.5 7.5-9 7z"/>'),
+	water: ICON('<path d="M24 6S12 20 12 28a12 12 0 0 0 24 0C36 20 24 6 24 6z"/><path d="M9 9l30 30"/>'),
+	nails: ICON('<path d="M15 42V20a9 9 0 0 1 18 0v22"/><path d="M19 25v-6a5 5 0 0 1 10 0v6z"/>'),
+	visit: ICON('<circle cx="24" cy="17" r="9"/><circle cx="17" cy="29" r="9"/><circle cx="31" cy="29" r="9"/>'),
+	odor: ICON('<path d="M14 8c-4 6 4 10 0 16s4 10 0 16"/><path d="M24 8c-4 6 4 10 0 16s4 10 0 16"/><path d="M34 8c-4 6 4 10 0 16s4 10 0 16"/>'),
+	gravity: ICON('<circle cx="8" cy="12" r="2.5"/><path d="M10 17l11 11h10l9-10"/><path d="M26 28v10M17 38h18"/>'),
+	mothers: ICON('<path d="M24 41V24"/><path d="M24 29c-8 0-12-5-12-12 8 0 12 4 12 12z"/><path d="M24 24c0-7 4-11 12-11 0 7-4 11-12 11z"/><path d="M14 41h20"/>'),
+};
+const PROMISES: { k: string; name: string; say: string; area: string; side: "l" | "r" | "c"; out?: true }[] = [
+	{ k: "toxic", name: "Non-toxic", say: "No acrylics, no dip powders", area: "a", side: "l" },
+	{ k: "water", name: "Waterless", say: "No shared soaking bowl", area: "b", side: "l", out: true },
+	{ k: "nails", name: "Natural nails", say: "Your own nail, shaped", area: "c", side: "l" },
+	{ k: "visit", name: "One visit", say: "Nails, skin and lashes together", area: "d", side: "c" },
+	{ k: "odor", name: "Low odor", say: "Nothing strong in the air", area: "g", side: "r" },
+	{ k: "gravity", name: "Zero-gravity", say: "Legs above the heart", area: "f", side: "r", out: true },
+	{ k: "mothers", name: "Mothers in mind", say: "Chosen with pregnancy in mind", area: "e", side: "r" },
+];
+
+const DIFFERENCE = [
+	{ kind: "Comfort", h: "Zero-gravity comfort", say: "An ergonomic zero-gravity chair supports your body for the whole service — legs above the heart, spine unloaded, for as long as the treatment takes.", tags: ["Legs above heart", "Full recline"], img: ["/img/g-chair.webp", 1200, 800, "A zero-gravity recliner in the studio"] },
+	{ kind: "Chemistry", h: "Non-toxic by choice", say: "Natural nails, always: no acrylics, no dip powders, no artificial extensions and no strong chemical odors. Cleaner for you, and cleaner for the people who work here.", tags: ["Natural nails", "Low odor", "Clean products"], img: ["/img/d-oil.webp", 1100, 1375, "Oil worked into the skin from a glass dropper"] },
+	{ kind: "Hygiene", h: "Waterless by design", say: "A waterless method throughout: cleaner, more hygienic, and better for the nail over time.", tags: ["Waterless", "No soaking bowl"], img: ["/img/d-linen.webp", 1200, 1798, "Clean linen, softly folded, in daylight"] },
+	{ kind: "Time", h: "Several treatments, one visit", say: "Nails, skin and lashes can run in the same appointment and the same chair, so an hour and a half covers three things.", tags: ["Parallel services", "One appointment"], img: ["/img/d-spa-light.webp", 1600, 2400, "A sunlit treatment room with daybeds along the windows"] },
+] as const;
+
+/* PLACEHOLDER WORDING — every "free from" chip is a claim about a product,
+   drawn from what the trade publishes generally, NOT from a bottle checked
+   in this studio. Vy confirms each list against the brands actually
+   stocked, or the chips come out. (Carried over from VERSION-H.md.) */
+const LAYERS = [
+	{ n: "06", name: "Cuticle oil", vi: "Dầu dưỡng da viền móng", say: "Jojoba and vitamin E worked into the nail fold by hand. It is the last thing we do here and the first thing you do at home — the nail is dead, the skin that grows it is not.", free: ["Petroleum", "Synthetic fragrance", "Artificial dye"], band: "hsl(var(--accent) / .55)", rest: "hsl(var(--accent) / .32)", img: ["/img/d-oil.webp", 1100, 1375, "Cuticle oil worked into the nail fold from a dropper"] },
+	{ n: "05", name: "Top coat", vi: "Lớp top siêu bóng / chống trạy", say: "Gloss, and the seal that keeps the color under it from lifting. A manicure that survives three weeks is a manicure you are not back in a chair re-doing — the cheapest way to reduce exposure to any of this.", free: ["Formaldehyde resin", "TPHP"], band: "hsl(var(--foreground) / .35)", rest: "hsl(var(--foreground) / .2)", img: ["/img/d-hero-drop.webp", 1200, 1800, "A single clear drop, held"] },
+	{ n: "04", name: "Color, second pass", vi: "Lớp màu (2)", say: "The coat that sets the shade. Two thin passes cure more evenly than one thick one and hold longer, so the color you leave with is the color in the bottle.", free: ["Camphor", "Xylene", "Parabens"], band: "hsl(var(--destructive))", rest: "hsl(var(--destructive) / .58)", img: ["/img/h-applying.webp", 1600, 2397, "Color going on, one thin pass"] },
+	{ n: "03", name: "Color, first pass", vi: "Lớp màu (1)", say: "The layer the whole free-from list is really about. Polish is chosen off that list before it is chosen off a color chart — the three named here are the ones every piece of guidance to pregnant women names first.", free: ["Formaldehyde", "Toluene", "DBP"], band: "hsl(var(--destructive) / .7)", rest: "hsl(var(--destructive) / .41)", img: ["/img/d-work.webp", 1400, 2488, "A color coat applied at the table"] },
+	{ n: "02", name: "Builder", vi: "Lớp cốt / gia cố", say: "Strength, built up in a soft gel and cured under light — not mixed in a dish from a liquid and a powder. That single choice is why this room has no monomer smell and no dust hanging in it.", free: ["MMA", "Liquid monomer", "Acrylic dust"], band: "hsl(var(--primary) / .5)", rest: "hsl(var(--primary) / .29)", img: ["/img/d-nails-b.webp", 1200, 1600, "Nails shaped, before any color"] },
+	{ n: "01", name: "Base coat", vi: "Lớp nền bám dính", say: "The grip layer, and the one that decides how the nail underneath is treated. It bonds color to the plate, so nothing has to be etched, filed thin or primed with acid to make the color stay on.", free: ["Acid primer", "Heavy filing"], band: "hsl(var(--primary) / .22)", rest: "hsl(var(--primary) / .13)", img: ["/img/h-bare.webp", 1600, 1067, "Bare nails, unpainted"] },
+];
+
+/* [word, left, top, float delay, phone left, phone top] — a phone shows only
+   the three with phone positions, in corners the ring label never reaches */
+const CHEMS = [
+	["acrylic dust", "8%", "22%", "0s", "5%", "6%"], ["MMA", "56%", "14%", ".8s"], ["dip powder", "24%", "62%", "1.5s"],
+	["toluene", "62%", "71%", "2.2s", "70%", "82%"], ["formaldehyde", "38%", "40%", "1.1s"], ["solvent haze", "73%", "44%", ".4s", "56%", "6%"],
+];
+
+const BENEFITS = [
+	"Priority booking before appointments open to the public",
+	"Founding Member benefits, kept for as long as you stay",
+	"Preferred pricing on memberships and services",
+	"An invitation to the pre-opening booking event",
+];
+
+const arrow = `<svg class="arw" width="15" height="10" viewBox="0 0 15 10" fill="none" aria-hidden="true"><path d="M1 5h12M9 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const tick = `<svg width="15" height="11" viewBox="0 0 15 11" fill="none" aria-hidden="true"><path d="M1 5.5 5.5 10 14 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+---
+<VersionH
+  title="Waterless nail & skin care in Sugar House"
+  description={`Waterless nail and skin care at Legacy Village, Sugar House, UT — natural nails, clean products, and a zero-gravity chair. Opening ${OPENING_DAY}.`}
+  noindex
+>
+
+<noscript slot="head"><style>
+  /* scripting off: the manifesto's three sentences are all shown, stacked
+     under the three words, instead of only the first */
+  .mani-say p,.mani-say p[hidden]{display:block!important;position:relative!important;
+    opacity:1!important;transform:none!important;margin-bottom:.6rem}
+  /* and the hero has no entrance: its copy is simply there */
+  .hero-h .ln>span,.hero-in>.eyebrow,.hero-say,.hero-cta,.scrollcue{animation:none!important;
+    transform:none!important;opacity:1!important}
+</style></noscript>
+
+<!-- ══ hero — the room, the line, one button ══════════════════════════ -->
+<header class="hero" id="hero">
+  <div class="hero-shot" aria-hidden="true"><img width="2400" height="1345" decoding="async" loading="eager" fetchpriority="high" src="/img/e-space.webp" alt=""></div>
+  <div class="wrap hero-in">
+    <span class="eyebrow">Opening {OPENING_DAY}</span>
+    <h1 class="hero-h">
+      <span class="ln"><span style="--d:140ms">Enhance</span></span>
+      <span class="ln"><span style="--d:260ms">what&rsquo;s already</span></span>
+      <span class="ln"><span style="--d:380ms"><em>beautiful.</em></span></span>
+    </h1>
+    <p class="hero-say">Nail and skin therapy at Legacy Village, Sugar House &mdash;
+      natural nails, clean products, and a chair you can rest in.</p>
+    <p class="hero-cta"><a class="btn" href="#waitlist" data-mag>Join the waitlist <Fragment set:html={arrow} /></a></p>
+  </div>
+  <div class="scrollcue"><i aria-hidden="true"></i>Scroll</div>
+</header>
+
+<!-- ══ manifesto ══════════════════════════════════════════════════════ -->
+<section class="sec on-light" id="manifesto" aria-labelledby="maniH">
+  <div class="wrap">
+    <div class="head">
+      <h2 class="h-lg" id="maniH" data-r>Care that starts with <em>your own nail.</em></h2>
+    </div>
+    <div class="mani">
+      <div>
+        {/* Plain buttons on the server: the tab roles, aria-selected and the
+            roving tabindex are added by home.js, which is what gives them
+            tab behaviour. With scripting off all three sentences show. */}
+        <div class="mani-words" aria-label="Our three words">
+          <button class="mword on" type="button" id="w1" aria-controls="s1"><em>Bare</em></button>
+          <button class="mword" type="button" id="w2" aria-controls="s2"><em>Natural</em></button>
+          <button class="mword" type="button" id="w3" aria-controls="s3"><em>Intentional</em></button>
+        </div>
+        <div class="mani-say">
+          <p class="on" id="s1">We shape and condition
+            the nail you already have. Nothing is built over it.</p>
+          <p id="s2" hidden>Clean products, low-odor
+            formulas, and a waterless method from the first step to the last.</p>
+          <p id="s3" hidden>Linen partitions, light that
+            falls in sheets, and a zero-gravity recline to spend the hour in.</p>
+        </div>
+      </div>
+      <figure class="mani-stack" data-r="zoom" style="--d:80ms">
+        <img width="1200" height="1600" decoding="async" loading="lazy" class="on" id="ms0" src="/img/d-nails-b.webp" alt="Bare, shaped nails with no color on them">
+        <img width="1200" height="1800" decoding="async" loading="lazy" aria-hidden="true" id="ms1" src="/img/d-leaf3.webp" alt="Eucalyptus stems against a pale wall">
+        <img width="1600" height="2400" decoding="async" loading="lazy" aria-hidden="true" id="ms2" src="/img/d-spa-light.webp" alt="A quiet treatment room lit by one window">
+        <figcaption class="mani-cap" id="maniCap">Bare</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ══ the visit, sideways ════════════════════════════════════════════ -->
+{SHOW_VISIT && (
+<section class="ritual" id="ritual" aria-labelledby="ritH">
+  <div class="rit-pin">
+    <div class="rit-head">
+      <h2 class="h-lg" id="ritH" data-r>How a visit <em>goes.</em></h2>
+      <p class="rit-hint" id="ritHint" data-r="fade" style="--d:120ms"><span class="rit-hint-touch">Swipe &rarr;</span><span class="rit-hint-fine">Scroll sideways &rarr;</span></p>
+    </div>
+    <div class="rit-track" tabindex="0" role="group" aria-label="The visit, in six steps">
+      {VISIT.map((v) => (
+        <article class="rp">
+          <div class="fr"><img width={v.img[1]} height={v.img[2]} decoding="async" loading="lazy" src={v.img[0]} alt={v.img[3]}></div>
+          <div class="rp-body">
+            <p class="rp-n">{v.n} <i></i> {v.step}</p>
+            <h3>{v.h}</h3>
+            <p>{v.say}</p>
+            <span class="rp-t">{v.tag}</span>
+          </div>
+        </article>
+      ))}
+    </div>
+    <div class="rit-bar" aria-hidden="true"><i></i></div>
+  </div>
+</section>
+)}
+
+<!-- ══ promises — what every visit holds to ══════════════════════════ -->
+<section class="sec promises" id="promises" aria-labelledby="prH">
+  <div class="wrap">
+    <div class="pc-head">
+      <h2 class="h-lg" id="prH" data-r>Cure Và <em>promises.</em></h2>
+      <p class="lede" data-r="fade" style="--d:100ms">Everything here is chosen with your well-being in mind, and the well-being of the people caring for you.</p>
+    </div>
+    <div class="pc">
+      <figure class="pc-fig" data-r="zoom"><img width="1200" height="1800" loading="lazy" decoding="async" src="/img/d-nails-a.webp" alt="Natural nails in a sheer pink, hands at rest"></figure>
+      <ul class="pc-list" role="list">
+        {PROMISES.map((p, i) => (
+          <li class={`pc-pt pc-pt--${p.side}${p.out ? " pc-pt--out" : ""}`} style={`--a:${p.area};--d:${120 + i * 60}ms`} data-r="fade">
+            <span class="pc-ring" aria-hidden="true" set:html={ICONS[p.k]} />
+            <h3 class="pc-name">{p.name}</h3>
+            <p class="pc-say">{p.say}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ══ founder — a lead section, on the olive anchor ══════════════════ -->
+<section class="sec sec--lead founder on-olive" id="founder" aria-labelledby="fdH">
+  <div class="contour" aria-hidden="true"></div>
+  <div class="wrap fd">
+    <div class="fd-port" data-r="zoom">
+      <div class="fr"><img width="900" height="1108" decoding="async" loading="lazy" src="/img/g-vy.webp" alt="Vy Trinh, founder of Cure Và"></div>
+      <div class="fd-leaf"><img width="1200" height="800" decoding="async" loading="lazy" src="/img/d-leaf2.webp" alt=""></div>
+      <div class="fd-badge"><b>2026</b><span>Founded in Utah</span></div>
+    </div>
+    <div>
+      <h2 class="h-lg" id="fdH" data-r>Where Cure Và <em>started.</em></h2>
+      <blockquote class="quote" id="quote">{QUOTE.map((w, i) => (<><w style={`--i:${i}`}>{w}</w>{" "}</>))}</blockquote>
+      <div class="fd-attr" data-r="fade" style="--d:120ms">
+        <span class="rule" aria-hidden="true"></span>
+        <div><b>Vy Trinh</b><br><span>Founder, Cure Và</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ waitlist — the one action, as a lead section ═══════════════════ -->
+<section class="sec sec--lead on-light" id="waitlist" aria-labelledby="wlH">
+  <div class="wrap join">
+    <div>
+      <h2 class="join-h" id="wlH" data-r>Be among <em>the first 100.</em></h2>
+      <p class="join-say" data-r="fade" style="--d:80ms">The waitlist hears first, and the first hundred keep founding-member benefits
+        for as long as they stay.</p>
+      <ul class="join-list" data-r="fade" style="--d:140ms">
+        {BENEFITS.map((b) => (<li><Fragment set:html={tick} />{b}</li>))}
+      </ul>
+    </div>
+    {/* The form sits on the olive anchor: squinting at the page, the one
+        action is now the darkest mass in its screen, not a white card on
+        ivory with the same value as every other section. */}
+    <div class="card join-card on-olive" data-r style="--d:120ms">
+      <h3 class="h-sm">Reserve your spot</h3>
+      <p class="card-description">One email when booking opens. Nothing in between but opening news.</p>
+      <WaitlistForm source="preview-index-waitlist" label="Join the waitlist"
+        fine={OFFER.finePrint} />
+      <p class="join-date"><b>{OPENING_DAY}</b> Legacy Village, Sugar House, UT</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══ the difference — four equal claims ═════════════════════════════ -->
+<section class="sec" id="difference" aria-labelledby="dfH">
+  <div class="wrap">
+    <div class="head">
+      <h2 class="h-lg" id="dfH" data-r>Four things you will <em>notice.</em></h2>
+    </div>
+    <div class="deck">
+      {DIFFERENCE.map((d, i) => (
+        <article class="dcard card" data-r style={`--d:${i * 60}ms`}>
+          <div class="fr"><img width={d.img[1]} height={d.img[2]} decoding="async" loading="lazy" src={d.img[0]} alt={d.img[3]}></div>
+          <div class="dcard-body">
+            <p class="dcard-n">{d.kind}</p>
+            <h3>{d.h}</h3>
+            <p>{d.say}</p>
+            <div class="dtags">{d.tags.map((t) => (<span class="badge badge--secondary">{t}</span>))}</div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<!-- ══ the room and the nail — one chapter ════════════════════════════ -->
+<section class="sec on-light" id="room" aria-labelledby="roomH">
+  <div class="wrap">
+    <div class="head head--split">
+      <h2 class="h-lg" id="roomH" data-r>What is in the air, and <em>what goes on the nail.</em></h2>
+      <p class="lede" data-r="fade" style="--d:120ms">The two questions worth asking
+        if you are pregnant. Move the lens across our room, then take a manicure
+        apart layer by layer.</p>
+    </div>
+
+    <div id="air">
+      <figure class="lens-wrap" id="lens" data-r="zoom">
+        <div class="lens-stage" id="lensStage">
+        <div class="fr"><img width="1600" height="1067" decoding="async" loading="lazy" src="/img/d-hero-room.webp" alt="The studio interior, seen in daylight"></div>
+        <div class="lens-haze" aria-hidden="true">
+          <img width="1600" height="1067" decoding="async" loading="lazy" src="/img/d-hero-room.webp" alt="">
+        </div>
+        <div class="lens-chems" aria-hidden="true">
+          {CHEMS.map(([t, l, top, fd, nl, nt]) => (<b class={nl ? "keep" : undefined} style={`--l:${l};--t:${top};--fd:${fd}${nl ? `;--nl:${nl};--nt:${nt}` : ""}`}>{t}</b>))}
+        </div>
+        <div class="lens-ring" aria-hidden="true"></div>
+        </div>
+        <p class="home-sr">Outside the lens, a typical salon: acrylic dust, MMA, dip
+          powder, toluene, formaldehyde, solvent haze.</p>
+        <figcaption class="lens-legend">
+          <span>Inside the lens &middot; our room</span>
+          <span>Outside &middot; the trade as usual</span>
+        </figcaption>
+      </figure>
+      {/* PLACEHOLDER WORDING — these five terms are claims about products,
+          not decoration; Vy confirms every one before a guest sees this
+          page. See VERSION-H.md §8.2 in cureva-ui. */}
+      <p class="lens-uses" data-r="fade">
+        <span class="mono">What we use</span>
+        <span class="badge badge--outline">Organic beeswax</span>
+        <span class="badge badge--outline">Soy wax</span>
+        <span class="badge badge--outline">Coconut oils</span>
+        <span class="badge badge--outline">Hydrating oils</span>
+        <span class="badge badge--outline">Natural scrubs</span>
+      </p>
+    </div>
+
+    <div class="part" id="anatomy">
+      <div class="part-head part-head--split">
+        <h3 class="h-lg" data-r>Six layers go on. Every one <em>has to be safe to breathe.</em></h3>
+        <p data-r="fade" style="--d:100ms">A manicure is not one product. It is a stack,
+          applied in order, and each layer is a separate decision about what goes near
+          you for the next hour.</p>
+      </div>
+      <div class="na">
+        {/* An accordion, one layer open at a time: each layer's copy opens in
+            its own row, which is a disclosure, not a tab (a tabpanel may not
+            sit inside its tablist). With scripting off every row is open. */}
+        <ul class="na-list" id="naList" aria-label="The six layers, top to bottom" data-r>
+          {LAYERS.map((l, i) => (
+            <li class={i === 0 ? "na-item on" : "na-item"}>
+              <button class="na-row" type="button" id={`na${l.n}`} aria-controls={`nap${l.n}`}
+                aria-expanded="true" data-cur="See">
+                <span class="na-n">{l.n}</span>
+                <span><span class="na-name">{l.name}</span><span class="na-vi" lang="vi">{l.vi}</span></span>
+              </button>
+              <div class="na-panel" id={`nap${l.n}`} role="region" aria-labelledby={`na${l.n}`}>
+                <p class="na-say">{l.say}</p>
+                <p class="na-free"><span class="mono">Free from</span>
+                  {l.free.map((f) => (<span class="badge badge--outline"><s>{f}</s></span>))}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <figure class="na-fig" data-r="zoom">
+          <div class="na-core" aria-hidden="true">
+            {LAYERS.map((l, i) => (<span class={i === 0 ? "na-band on" : "na-band"} style={`--pl:${l.band};--pl-rest:${l.rest}`}><i>{l.n}</i></span>))}
+          </div>
+          <div class="na-shot" id="naShot">
+            {LAYERS.map((l, i) => (
+              <img width={l.img[1]} height={l.img[2]} decoding="async" loading="lazy"
+                class={i === 0 ? "on" : undefined} aria-hidden={i === 0 ? undefined : "true"} src={l.img[0] as string} alt={l.img[3] as string}>
+            ))}
+            <figcaption class="na-cap mono" id="naCap">{LAYERS[0].name}</figcaption>
+          </div>
+        </figure>
+      </div>
+
+      {/* The answer this chapter exists for, so it is the chapter's
+          conclusion at full width, not a small card under one column. */}
+      <div class="card na-note" data-r="fade">
+        <div>
+          <h3 class="na-note-h">If you are pregnant, or bringing <em>a baby with you</em></h3>
+          <p class="na-note-say">Three things decide whether an hour here is a good
+            hour. None of them is the color.</p>
+        </div>
+        <div>
+          <ul>
+            <li><span><b>What you breathe.</b> No acrylic powder and no liquid monomer
+              means there is no dust to sit in the air and nothing with a smell strong
+              enough to make you want the door open.</span></li>
+            <li><span><b>What touches you.</b> Waterless — no shared soaking bowl, and
+              no cuticle cut down to skin that has to heal afterwards.</span></li>
+            <li><span><b>How long you sit.</b> Six layers is a short appointment, and you
+              can ask for a pause between any two of them. Tell us and we stop.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ menu and membership — one chapter ══════════════════════════════ -->
+<section class="sec" id="menu" aria-labelledby="mnH">
+  <div class="wrap">
+    <div class="head head--split">
+      <h2 class="h-lg" id="mnH" data-r>Four services, and <em>how they pair.</em></h2>
+      <p class="lede" data-r="fade" style="--d:120ms">Every service is done reclined, and
+        waterless. This is the opening menu; booking opens to the waitlist first.</p>
+    </div>
+
+    <ul class="mlist" id="mlist">
+      {SERVICES.map((s, i) => (
+        <li class="mrow" data-i={i} data-r="fade" style={`--d:${i * 60}ms`}>
+          <div class="mrow-in">
+            <span class="m-t">
+              <h3>{s.name}</h3>
+              <span class="m-d">{s.includes}</span>
+            </span>
+            <span class="m-meta">
+              <span class="m-thumb"><img width={s.image.width} height={s.image.height} decoding="async" loading="lazy" src={s.image.src} alt=""></span>
+              <span><b class="num">${s.price}</b><small>{s.time}</small></span>
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <p class="addons">
+      <span class="mono">Add to any service · ${ENHANCEMENT_PRICE}</span>
+      {ENHANCEMENTS.map((e) => (<span class="badge badge--outline">{e}</span>))}
+    </p>
+
+    <div class="part" id="sessions">
+      <div class="part-head part-head--split">
+        <h3 class="h-lg" data-r>Two or three services, in <em>one recline.</em></h3>
+        <p data-r="fade" style="--d:100ms">Pair two and save ${DUET_SAVING}. Pair three and
+          save ${TRIO_SAVING}. Same chair, same appointment.</p>
+      </div>
+      <div class="sess">
+        {[["Duets", DUETS, DUET_SAVING], ["Trios", TRIOS, TRIO_SAVING]].map(([label, list, save]) => (
+          <div class="sess-group" data-r="fade">
+            <h4><span>{label as string}</span><span>Save ${save as number}</span></h4>
+            <ul class="sess-list">
+              {(list as typeof DUETS).map((s) => (
+                <li>
+                  <b>{s.name}</b>
+                  <span class="px"><b class="num">${s.price}</b><small>{s.time}</small></span>
+                  <span class="pair">{s.pair}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div class="part" id="member">
+      <div class="part-head part-head--split">
+        <h3 class="h-lg" data-r>Every dollar you pay <em>becomes credit you spend.</em></h3>
+        <p data-r="fade" style="--d:100ms">Credit spends like cash on any service, and it
+          never expires while your membership is active.</p>
+      </div>
+      <div class="tiers">
+        {TIERS.map((t, i) => (
+          <article class="card tier" data-r style={`--d:${i * 60}ms`}>
+            <p class="tier-name">Cure Và {t.name}</p>
+            <p class="tier-price"><span class="num">${t.price}</span> <small>/ month</small></p>
+            <p class="tier-credit">${t.price} of service credit, every month</p>
+            <ul>
+              <li>{t.addons}</li>
+              <li>{t.retail}</li>
+              <li>{t.box}</li>
+            </ul>
+          </article>
+        ))}
+      </div>
+      <ol class="how" data-r="fade">
+        {HOW_IT_WORKS.map((h) => (<li><b>{h.title}</b><span>{h.say}</span></li>))}
+      </ol>
+    </div>
+  </div>
+
+  <div id="mfloat" aria-hidden="true">
+    {SERVICES.map((s, i) => (<img width={s.image.width} height={s.image.height} decoding="async" loading="lazy" class={i === 0 ? "on" : undefined} src={s.image.src} alt="">))}
+  </div>
+</section>
+
+<!-- ══ careers — its own door ═════════════════════════════════════════ -->
+<section class="sec on-light" id="careers" aria-labelledby="crH">
+  <div class="wrap car">
+    <div>
+      <h2 class="h-lg" id="crH" data-r>We&rsquo;re building <em>the team now.</em></h2>
+      <p class="lede" data-r="fade" style="--d:120ms;margin-top:1.2rem">We&rsquo;re creating the
+        kind of beauty studio we always wished existed — not just for our guests, but for the
+        professionals who care for them. We&rsquo;re looking to connect with
+        <b>nail technicians</b>, <b>estheticians</b>, <b>lash &amp; brow specialists</b> and <b>cosmetologists</b>.</p>
+      <div class="car-grid" data-r style="--d:160ms">
+        <div class="car-card card"><b class="card-title">Training</b><span class="card-description">In the techniques and the service experience Cure Và is built on.</span></div>
+        <div class="car-card card"><b class="card-title">A cleaner environment</b><span class="card-description">The same air our guests will breathe, for the whole shift.</span></div>
+        <div class="car-card card"><b class="card-title">Comfort by design</b><span class="card-description">From the zero-gravity setup to the service model, built for the person working as much as the person resting.</span></div>
+      </div>
+      <p class="car-cta"><a class="btn" href="/recruit" data-mag>See the open roles <Fragment set:html={arrow} /></a>
+        <a class="btn btn--outline" href="/recruit/apply" data-mag>Apply now</a></p>
+    </div>
+    <div class="car-shots" data-r="zoom">
+      <div class="fr fr--drift"><img width="1400" height="2488" decoding="async" loading="lazy" src="/img/d-work.webp" alt="A technician at work"></div>
+      <div class="fr fr--drift"><img width="1200" height="1798" decoding="async" loading="lazy" src="/img/d-linen.webp" alt="Linen, folded and lit"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ closing strip ══════════════════════════════════════════════════ -->
+<section class="sec sec--tight" id="close" aria-labelledby="closeH">
+  <div class="wrap close">
+    <h2 class="h-lg" id="closeH" data-r>Opening <em>{OPENING_DAY}.</em></h2>
+    <p data-r="fade" style="--d:80ms">Legacy Village, Sugar House. The waitlist hears first.</p>
+    <p data-r="fade" style="--d:140ms"><a class="btn" href="#waitlist" data-mag>Join the waitlist <Fragment set:html={arrow} /></a></p>
+  </div>
+</section>
+
+<div class="fab" id="fab"><a class="btn" href="#waitlist">Join the waitlist</a></div>
+
+<script slot="body-end" src={homeScript} is:inline defer></script>
+</VersionH>

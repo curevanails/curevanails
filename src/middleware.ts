@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { defineMiddleware } from "astro:middleware";
+import { recordPageview, shouldRecordPageview } from "./utils/analytics";
 import { SESSION_COOKIE, resolveSessionSecret, verifySessionToken } from "./utils/admin-auth";
 
 /**
@@ -85,7 +86,7 @@ function signingSecret(password: string): string {
  * Worker it shadows the public careers page of the same name, which is what we
  * want: the admin Worker is the console, not the marketing site.
  */
-const ADMIN_PAGES = new Set(["recruit", "waitlist", "file", "update", "login", "logout"]);
+const ADMIN_PAGES = new Set(["recruit", "waitlist", "waitlist.csv", "analytics", "file", "update", "login", "logout"]);
 /** These manage their own auth (no session cookie required). */
 const ADMIN_PUBLIC = new Set(["login", "logout"]);
 
@@ -115,7 +116,7 @@ function emailTarget(sub: string): string | null {
 	return sub === "" ? "/notify" : `/notify/${sub}`;
 }
 
-export const onRequest = defineMiddleware(async (context, next) => {
+const route = defineMiddleware(async (context, next) => {
 	// `www` is an alias, not a second site. Both hostnames are custom domains on
 	// the same Worker (wrangler.jsonc `routes`), so without a redirect every page
 	// would exist at two URLs — two sets of cookies, and a canonical no search
@@ -263,4 +264,50 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	}
 
 	return next();
+});
+
+/**
+ * Outer wrapper around the routing/gate logic above:
+ *  1. `/sitemap.xml` is rewritten to the real route (`/site-map.xml`) on every
+ *     Worker, before EmDash's own (empty) sitemap can answer.
+ *  2. Any HTML response to a request carrying a `waitlist` query parameter or
+ *     a `cv_wl` cookie is `private, no-store` (per-person signup results).
+ *  3. Page views are recorded (src/utils/analytics.ts) through `waitUntil`;
+ *     never on the standalone admin Worker, never delaying the response.
+ */
+export const onRequest = defineMiddleware(async (context, next) => {
+	const path = normalizePath(context.url.pathname);
+	const response = (
+		path === "/sitemap.xml" && context.request.method === "GET"
+			? await next("/site-map.xml")
+			: await route(context, next)
+	) as Response;
+
+	try {
+		const isHtml = (response.headers.get("content-type") ?? "").toLowerCase().includes("text/html");
+		let out = response;
+		if (
+			isHtml &&
+			(context.url.searchParams.has("waitlist") ||
+				/(?:^|;\s*)cv_wl=/.test(context.request.headers.get("cookie") ?? ""))
+		) {
+			try {
+				out.headers.set("Cache-Control", "private, no-store");
+			} catch {
+				out = new Response(out.body, out);
+				out.headers.set("Cache-Control", "private, no-store");
+			}
+		}
+
+		if (!isStandalone("ADMIN_STANDALONE") && shouldRecordPageview(context.request, path, out)) {
+			const ctx = (context.locals as { cfContext?: ExecutionContext }).cfContext;
+			// `path` is the pathname only: the query string is never stored.
+			const work = recordPageview(context.request, new URL(context.url.origin + path + context.url.search), out.status);
+			if (ctx?.waitUntil) ctx.waitUntil(work);
+		}
+		return out;
+	} catch (err) {
+		console.error("middleware: post-processing failed", err);
+		return response;
+	}
 });

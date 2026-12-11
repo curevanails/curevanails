@@ -8,8 +8,8 @@
  * season meant finding all three by hand. It does not any more.
  */
 
-/** The moment the doors open. */
-export const OPENING = new Date("2027-03-15T09:00:00Z");
+/** The moment the doors open: 9:00 AM Mountain (MDT, UTC-6; DST starts Mar 14 2027). */
+export const OPENING = new Date("2027-03-15T09:00:00-06:00");
 
 /** `YYYY-MM-DD` — for structured data, which wants a date and not a time. */
 export const OPENING_ISO = OPENING.toISOString().slice(0, 10);
@@ -45,3 +45,11 @@ export function showCountdown(now: Date = new Date()): boolean {
 	const days = daysUntilOpening(now);
 	return days >= 0 && days <= COUNTDOWN_WITHIN_DAYS;
 }
+
+/** The day in day-month-year order, for the footer's hours label: "15 March 2027". */
+export const OPENING_DAY_DMY = OPENING.toLocaleDateString("en-GB", {
+	day: "numeric",
+	month: "long",
+	year: "numeric",
+	timeZone: "UTC",
+});

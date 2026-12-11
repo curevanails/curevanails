@@ -30,9 +30,13 @@ const PAGES = [
 	{ path: "/recruit/apply", name: "apply", ground: "paper" },
 	{ path: "/getready", name: "getready", ground: "night" },
 	{ path: "/waitlist", name: "waitlist", ground: "night" },
-	{ path: "/early-access", name: "early-access", ground: "night" },
 	{ path: "/posts", name: "posts", ground: "night" },
 	{ path: "/search", name: "search", ground: "night" },
+	{ path: "/privacy", name: "privacy", ground: "paper" },
+	{ path: "/terms", name: "terms", ground: "paper" },
+	// /home is the future homepage. While HOME_MODE is off it is served here
+	// (noindex); with the flag on it 301s to / and these checks follow it.
+	{ path: "/home", name: "home", ground: "night" },
 	{ path: "/404", name: "404", ground: "night" },
 ] as const;
 
@@ -71,7 +75,12 @@ async function settle(page: Page) {
 	// did not. Verified against Playwright directly before rewriting it.
 	await page.evaluate(async () => {
 		for (let i = 0; i < 300; i++) {
-			const stuck = document.querySelector("[data-r]:not(.in)");
+			// An element that is not laid out (display:none, e.g. /home's
+			// mobile-only hint at desktop width) can never intersect, so it is
+			// not "unrevealed": it is not there. Counting it stalled this loop.
+			const stuck = [...document.querySelectorAll("[data-r]:not(.in)")].find(
+				(e) => e.getClientRects().length,
+			);
 			if (!stuck) return;
 			stuck.scrollIntoView({ block: "center", behavior: "instant" });
 			await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -177,11 +186,26 @@ for (const pg of PAGES) {
 				await page.setViewportSize(size);
 				await page.goto(pg.path, { waitUntil: "load" });
 				await settle(page);
+				// Below-the-fold `loading="lazy"` images that no reveal scrolled to
+				// are not "broken", they are unrequested. Ask for them, so a missing
+				// file is still caught.
+				await page.evaluate(() =>
+					Promise.all(
+						[...document.images]
+							.filter((i) => i.loading === "lazy" && !i.complete)
+							.map((i) => {
+								i.loading = "eager";
+								return i.decode().catch(() => undefined);
+							}),
+					),
+				);
 
 				const state = await page.evaluate(() => ({
 					hScroll:
 						document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-					hiddenReveals: document.querySelectorAll("[data-r]:not(.in)").length,
+					hiddenReveals: [...document.querySelectorAll("[data-r]:not(.in)")].filter(
+						(e) => e.getClientRects().length,
+					).length,
 					// laid out only, and never the closed menu panel: it is clip-path'd
 					// shut, so its photograph is legitimately deferred
 					brokenImages: [...document.images].filter(
@@ -265,7 +289,18 @@ test.describe("custom cursor", () => {
 			const ring = getComputedStyle(cur).boxShadow.match(/rgba?\([^)]+\)/)?.[0] ?? "";
 			return {
 				ring,
-				ground: getComputedStyle(document.querySelector("#why-we-exist")!).backgroundColor,
+				// A night section paints no background of its own — it shows the
+				// body through. Walk up to the first ancestor that paints one, or
+				// a transparent ground would be scored as black.
+				ground: (() => {
+					let el: Element | null = document.querySelector("#why-we-exist");
+					while (el) {
+						const bg = getComputedStyle(el).backgroundColor;
+						if (!/rgba\(0, 0, 0, 0\)|transparent/.test(bg)) return bg;
+						el = el.parentElement;
+					}
+					return "rgb(0, 0, 0)";
+				})(),
 			};
 		});
 		expect(
@@ -697,31 +732,80 @@ test.describe("coming-soon", () => {
 		expect(stored.local, "the answer must not outlive the session").toBeNull();
 	});
 
-	test("it is a required choice — Escape and the backdrop do not dismiss it", async ({
+	test("Escape, the backdrop and the close button each dismiss it, and it stays dismissed this session", async ({
 		page,
 	}) => {
+		// PO decision, docs/product/03-po-review.md §5: the dialog is dismissible.
 		await page.goto("/coming-soon", { waitUntil: "load" });
 		const dialog = page.locator("#ask");
 		await expect(dialog).toBeVisible({ timeout: 10000 });
 
-		await page.keyboard.press("Escape");
-		await page.waitForTimeout(400);
-		await expect(dialog, "Escape dismissed a required choice").toBeVisible();
+		// the close button: named, visible, at least 44px
+		const close = page.locator('#ask button[aria-label="Close"]');
+		await expect(close).toBeVisible();
+		const box = await close.boundingBox();
+		expect(box!.width).toBeGreaterThanOrEqual(44);
+		expect(box!.height).toBeGreaterThanOrEqual(44);
 
-		// a click on the <dialog> element itself is a click on the backdrop
+		// 1. Escape
+		await page.keyboard.press("Escape");
+		await expect(dialog, "Escape did not dismiss it").toBeHidden();
+		await expect.poll(() => page.evaluate(() => sessionStorage.getItem("cureva:visitor"))).toBe("guest");
+		// focus went back to the page, not into the closed dialog
+		expect(
+			await page.evaluate(() => !document.getElementById("ask")!.contains(document.activeElement)),
+		).toBe(true);
+
+		// 2. the backdrop (a click on the <dialog> outside its box)
+		await page.evaluate(() => sessionStorage.removeItem("cureva:visitor"));
+		await page.evaluate(() => {
+			const d = document.getElementById("ask") as HTMLDialogElement;
+			d.showModal();
+			document.documentElement.classList.add("ask-open");
+		});
+		await expect(dialog).toBeVisible();
 		await page.evaluate(() => {
 			const d = document.getElementById("ask")!;
 			const r = d.getBoundingClientRect();
 			d.dispatchEvent(
-				new MouseEvent("click", { bubbles: true, clientX: r.left + 2, clientY: r.top + 2 }),
+				new MouseEvent("click", { bubbles: true, clientX: Math.max(r.left - 20, 1), clientY: Math.max(r.top - 20, 1) }),
 			);
 		});
-		await page.waitForTimeout(400);
-		await expect(dialog, "the backdrop dismissed a required choice").toBeVisible();
+		// on a viewport where the box fills the screen there is no outside to
+		// click; the synthetic point then lies inside the box and is ignored
+		const stillOpen = await dialog.isVisible();
+		if (stillOpen) {
+			const r = await page.evaluate(() => {
+				const b = document.getElementById("ask")!.getBoundingClientRect();
+				return { l: b.left, t: b.top };
+			});
+			expect(r.l <= 1 && r.t <= 1, "the backdrop click did not dismiss it").toBe(true);
+			await close.click();
+		}
+		await expect(dialog).toBeHidden();
 
-		// and there are exactly two ways out, both of which go somewhere
-		await expect(page.locator(".ask-opt")).toHaveCount(2);
-		await expect(page.locator(".ask-skip")).toHaveCount(0);
+		// 3. the close button
+		await page.evaluate(() => (document.getElementById("ask") as HTMLDialogElement).showModal());
+		await expect(dialog).toBeVisible();
+		await close.click();
+		await expect(dialog).toBeHidden();
+		await expect.poll(() => page.evaluate(() => sessionStorage.getItem("cureva:visitor"))).toBe("guest");
+		await expect
+			.poll(() => page.evaluate(() => document.documentElement.classList.contains("ask-open")))
+			.toBe(false);
+
+		// and it stays dismissed for the rest of the session
+		await page.goto("/coming-soon", { waitUntil: "load" });
+		await settle(page);
+		await expect(dialog, "it asked again in the same session").toBeHidden();
+	});
+
+	test("no dialog for a campaign or referral arrival", async ({ page }) => {
+		for (const url of ["/coming-soon?utm_source=instagram", "/coming-soon?ref=ABC123"]) {
+			await page.goto(url, { waitUntil: "load" });
+			await page.waitForTimeout(1500);
+			await expect(page.locator("#ask"), `${url} opened the dialog`).toBeHidden();
+		}
 	});
 
 	test("on a phone it fills the screen", async ({ page }) => {
@@ -957,7 +1041,7 @@ test.describe("SEO", () => {
 
 	test("/preview-index serves the version-H homepage, out of the index", async ({ page }) => {
 		// The heaviest page in the suite: a full homepage, `settle()` walking
-		// every reveal on it, and 42 images to account for. That fits the
+		// every reveal on it, and ~20 images (after the 2026-12 promises redesign) to account for. That fits the
 		// default 30s in Chromium with little to spare and did not fit it in
 		// WebKit, which is the engine most of this site's visitors are on — so
 		// the test failed on the browser that matters most while passing on the
@@ -988,12 +1072,12 @@ test.describe("SEO", () => {
 		// the preview Worker. Every one has to resolve from this site instead —
 		// fetched rather than read off the DOM, because 34 of them are
 		// loading="lazy" and a browser is free to leave those alone.
-		expect(state.images.length).toBeGreaterThan(20);
+		expect(state.images.length).toBeGreaterThan(15);
 		expect(
 			state.images.filter((src) => !src.startsWith("/img/")),
 			"an image still points outside this site",
 		).toEqual([]);
-		// In parallel, not one after another: 42 sequential round-trips were the
+		// In parallel, not one after another: ~20 sequential round-trips were the
 		// bulk of this test's runtime for no added coverage. Collecting the
 		// misses also beats dying on the first one — a broken asset path
 		// usually breaks a whole directory, and the full list says so at once.
@@ -1008,15 +1092,13 @@ test.describe("SEO", () => {
 		expect(missing, "an image the page asks for is not being served").toEqual([]);
 	});
 
-	test("/early-access is kept out of the index", async ({ page }) => {
-		// It carries invented journal posts with invented dates, an invented
-		// testimonial and an unconfirmed partner list, and it says "Now open"
-		// while the studio opens in December. None of that belongs in Google.
-		await page.goto("/early-access", { waitUntil: "load" });
-		const robots = await page.evaluate(
-			() => document.querySelector('meta[name="robots"]')?.getAttribute("content"),
-		);
-		expect(robots).toContain("noindex");
+	test("/early-access is retired: a permanent redirect to /preview-index", async ({ request }) => {
+		// It was a second homepage layout carrying a fake subscribe form, an
+		// invented testimonial, an unconfirmed partner list and invented posts.
+		// The client chose to retire it; the homepage preview owns its job.
+		const res = await request.get("/early-access", { maxRedirects: 0 });
+		expect(res.status()).toBe(301);
+		expect(new URL(res.headers()["location"], "http://x").pathname).toBe("/preview-index");
 	});
 
 	test("/recruit publishes its four roles as JobPosting", async ({ page }) => {
@@ -1046,9 +1128,14 @@ test.describe("SEO", () => {
 				.find((j) => j["@type"] === "BeautySalon"),
 		);
 		expect(biz, "a local salon with no LocalBusiness record cannot rank locally").toBeTruthy();
-		expect(biz.address?.addressLocality).toBe("Sugar House");
+		expect(biz.address?.addressLocality).toBe("Salt Lake City");
 		expect(biz.telephone).toBeTruthy();
-		expect(biz.openingHoursSpecification?.length).toBeGreaterThan(0);
+		expect(biz.priceRange).toBeTruthy();
+		// nothing the studio cannot stand behind while it is closed
+		expect(biz.foundingDate, "no founding date").toBeUndefined();
+		expect(biz.openingHoursSpecification, "no hours for a closed studio").toBeUndefined();
+		expect(biz.potentialAction, "no booking action").toBeUndefined();
+		expect(JSON.stringify(biz)).not.toContain("cureva.co");
 	});
 
 	test("the sitemap lists real URLs and contradicts nothing", async ({ request }) => {
@@ -1080,17 +1167,14 @@ test.describe("SEO", () => {
 });
 
 test.describe("the visitor dialog's careers door", () => {
-	test("sends candidates straight to the application", async ({ page }) => {
+	test("sends candidates to the careers page", async ({ page }) => {
 		await page.goto("/coming-soon", { waitUntil: "load" });
 		await expect(page.locator("#ask")).toBeVisible({ timeout: 10000 });
 
 		const href = await page.locator('.ask-opt[data-go="careers"]').getAttribute("href");
-		expect(href, "the careers door should land on the form, not the overview").toBe(
-			"/recruit/apply",
-		);
+		expect(href, "the careers door goes to the careers page").toBe("/recruit");
 
 		await page.locator('.ask-opt[data-go="careers"]').click();
-		await page.waitForURL("**/recruit/apply");
-		await expect(page.locator("#form")).toBeVisible();
+		await page.waitForURL("**/recruit");
 	});
 });

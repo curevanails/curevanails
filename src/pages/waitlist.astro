@@ -21,36 +21,48 @@ export const prerender = false;
 import VersionH from "../layouts/VersionH.astro";
 import WaitlistForm from "../components/vh/WaitlistForm.astro";
 import { OPENING_SEASON } from "../data/opening";
-
-const PERKS = [
-	"Priority booking before appointments open to the public",
-	"Founding Member benefits",
-	"Preferred pricing on memberships and services",
-	"Access to our pre-opening booking event",
-];
+import "../styles/holding.css";
+import { env } from "cloudflare:workers";
+import { ENABLED } from "../data/flags";
+import { OFFER } from "../data/offer";
+import { CLAIMS } from "../data/studio";
 
 const DIFFERENCE = [
 	{
 		n: "01",
-		t: "Zero-Gravity Comfort",
+		t: "Zero-gravity comfort",
 		d: "Leave the traditional salon chair behind. Relax in an ergonomic zero-gravity chair designed to support your body while you enjoy your service.",
 	},
 	{
 		n: "02",
-		t: "Waterless by Design",
+		t: "Waterless by design",
 		d: "No shared soaking basins. Our waterless approach is cleaner, more hygienic, and better for long-term nail health.",
 	},
 	{
 		n: "03",
-		t: "Beauty That Fits Your Schedule",
+		t: "Beauty that fits your schedule",
 		d: "Enjoy multiple services during the same appointment — from nail care and facials to lash lifts and more — so you can make the most of your time.",
 	},
 ];
+
+// Q5: with HOME_MODE=home, this page folds into `/` on the main Worker. The
+// standalone getready Worker serves this page AT `/` (middleware rewrite), so
+// it must not redirect there. Detected the way src/middleware.ts does.
+let standalone = false;
+try {
+	standalone = (env as unknown as Record<string, string | undefined>).GETREADY_STANDALONE === "true";
+} catch {
+	/* env unreadable: treat as main Worker */
+}
+if (ENABLED.homeAsRoot && !standalone) return Astro.redirect("/", 301);
+
+const perks = OFFER.benefits && OFFER.benefits.length > 0 ? OFFER.benefits : null;
+
 ---
 
 <VersionH
-	title="Waiting list"
-	description="A waterless nail and skin care spa. Cure Và opens Spring 2027 at Legacy Village, Sugar House — join the waiting list."
+	title="Join the waitlist"
+	description="A waterless nail and skin care spa. Cure Và opens Spring 2027 at Legacy Village, Sugar House — join the waitlist."
 	nav="dark"
 	current="/coming-soon"
 	canonicalPath="/coming-soon"
@@ -60,16 +72,16 @@ const DIFFERENCE = [
 <section class="sec sec--first" id="hero" aria-labelledby="wlHeroH">
   <div class="wrap gr-hero">
     <div>
-      <span class="eyebrow" data-r="fade">Opening {OPENING_SEASON} · Legacy Village</span>
+      <span class="eyebrow" data-r="fade">Opening {OPENING_SEASON}</span>
       <h1 class="h-xl gr-h1" id="wlHeroH" data-r style="--d:60ms">Enhance what&rsquo;s
-        <em>Already Beautiful.</em></h1>
+        <em>already beautiful.</em></h1>
       <p class="lede" data-r="fade" style="--d:120ms;margin-top:1.6rem">A private,
         gender-inclusive nail &amp; skin care spa built around stillness — and the signature
         Zero-Gravity experience.</p>
       <p class="lede" data-r="fade" style="--d:160ms;margin-top:1rem">Opening {OPENING_SEASON} at
         Legacy Village.</p>
       <p class="gr-cta" data-r="fade" style="--d:220ms">
-        <a class="btn btn--lg" href="#waitlist" data-mag>Join the waiting list</a>
+        <a class="btn btn--lg" href="#waitlist" data-mag>Join the waitlist</a>
         <a class="btn btn--outline btn--lg" href="#difference" data-mag>The Cure Và difference</a>
       </p>
     </div>
@@ -81,29 +93,26 @@ const DIFFERENCE = [
 </section>
 
 <!-- ══ the waiting list ══════════════════════════════════════════════ -->
-<section class="sec on-light" id="waitlist" aria-labelledby="wlH">
-  <span class="ix" aria-hidden="true">01</span>
+<section class="sec sec--lead on-light" id="waitlist" aria-labelledby="wlH">
   <div class="wrap gr-wl">
     <div>
-      <span class="eyebrow" data-r="fade">Join the Waiting List</span>
       <h2 class="h-lg" id="wlH" data-r style="--d:60ms">Be first <em>through the door</em></h2>
       <p class="lede" data-r="fade" style="--d:120ms;margin-top:1.2rem">Be among the first to
-        experience Cure Và. The first 100 subscribers will receive:</p>
+        experience Cure Và.{perks && " The first 100 subscribers will receive:"}</p>
+      {perks && (<>
       <ul class="gr-perks" data-r="fade" style="--d:160ms">
-        {PERKS.map((p) => <li>{p}</li>)}
+        {perks.map((p) => <li>{p}</li>)}
       </ul>
-      <p class="wl-count" data-r="fade" style="--d:200ms">
-        Only the first <b class="num">100</b> subscribers get founding perks
-      </p>
+      </>)}
     </div>
 
-    <article class="card gr-wl-card" data-r style="--d:120ms">
+    <article class="card gr-wl-card on-olive" data-r style="--d:120ms">
       <div class="card-header">
         <h3 class="h-sm">Reserve your spot</h3>
-        <p class="card-description">Founding-member access, before anyone else.</p>
+        <p class="card-description">{perks ? "Founding-member access, before anyone else." : "Leave your email and we\u2019ll be in touch before we open."}</p>
       </div>
       <div class="card-content">
-        <WaitlistForm source="waitlist-page" label="Reserve My Spot" />
+        <WaitlistForm source="waitlist-page" label="Join the waitlist" />
       </div>
     </article>
   </div>
@@ -111,17 +120,14 @@ const DIFFERENCE = [
 
 <!-- ══ the difference ════════════════════════════════════════════════ -->
 <section class="sec" id="difference" aria-labelledby="wlDiffH">
-  <span class="ix" aria-hidden="true">02</span>
   <div class="wrap">
     <div class="head">
-      <span class="eyebrow" data-r="fade">Why Cure Và</span>
-      <h2 class="h-lg" id="wlDiffH" data-r style="--d:60ms">The Cure Và <em>Difference</em></h2>
+      <h2 class="h-lg" id="wlDiffH" data-r style="--d:60ms">The Cure Và <em>difference</em></h2>
     </div>
     <div class="gr-grid">
       {DIFFERENCE.map((d, i) => (
         <article class="card gr-card" data-r style={`--d:${60 + i * 70}ms`}>
           <div class="card-header">
-            <span class="mono num">{d.n}</span>
             <h3 class="h-sm">{d.t}</h3>
           </div>
           <div class="card-content"><p class="card-description">{d.d}</p></div>
@@ -133,19 +139,17 @@ const DIFFERENCE = [
 
 <!-- ══ careers ═══════════════════════════════════════════════════════ -->
 <section class="sec sec--tight on-light" id="careers" aria-labelledby="wlCarH">
-  <span class="ix" aria-hidden="true">03</span>
   <div class="wrap gr-careers">
-    <div class="fr fr--wide" data-r="zoom"><img src="/img/d-work.webp"
+    <div class="fr fr--tall" data-r="zoom"><img src="/img/d-work.webp"
       width="1400" height="2488" decoding="async" loading="lazy"
       alt="A technician at work"></div>
     <div>
-      <span class="eyebrow" data-r="fade">Careers at Cure Và</span>
-      <h2 class="h-lg" id="wlCarH" data-r style="--d:60ms">Why Grow <em>With Us?</em></h2>
+      <h2 class="h-lg" id="wlCarH" data-r style="--d:60ms">Why grow <em>with us?</em></h2>
       <p class="lede" data-r="fade" style="--d:120ms;margin-top:1.4rem">We&rsquo;re building the
         founding team of a calmer kind of nail &amp; skin care spa. Fair pay, a humane pace, and a real say
         in how we do things.</p>
       <p class="gr-cta" data-r="fade" style="--d:180ms">
-        <a class="btn btn--lg" href="/recruit/apply" data-mag>Join Our Talent List</a>
+        <a class="btn btn--lg" href="/recruit/apply" data-mag>Apply now</a>
         <a class="btn btn--outline btn--lg" href="/recruit" data-mag>See open roles</a>
       </p>
     </div>
@@ -153,8 +157,3 @@ const DIFFERENCE = [
 </section>
 
 </VersionH>
-
-<style is:global>
-.wl-count{margin-top:1.6rem;font-size:.82rem;color:hsl(var(--muted-foreground))}
-.wl-count b{font-size:1.15rem;font-weight:800;color:hsl(var(--accent))}
-</style>

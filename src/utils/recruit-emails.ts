@@ -341,3 +341,133 @@ export async function sendRecruitEmails(
 		}
 	}
 }
+
+// ---- Interview email (B05) -------------------------------------------------
+
+/**
+ * The pipeline status that means "we want to meet this candidate". The status
+ * list in recruit-db.ts has no literal "interview" (new, pending, contacted,
+ * deal), and that file is outside this lane, so "contacted" stands in. When an
+ * "interview" status is added there, change this one constant.
+ */
+export const INTERVIEW_STATUS = "contacted";
+
+/** What `sendInterviewEmail` did, in words an operator can read. */
+export type InterviewEmailResult =
+	| { status: "sent" }
+	| { status: "skipped"; reason: string }
+	| { status: "failed"; reason: string };
+
+/** Lazy, idempotent: add `interview_email_sent_at` to `job_applications`. */
+export async function ensureInterviewColumn(db: D1Database): Promise<void> {
+	const info = await db.prepare("PRAGMA table_info(job_applications)").all();
+	const has = (info.results ?? []).some(
+		(row) => (row as { name: string }).name === "interview_email_sent_at",
+	);
+	if (!has) {
+		await db.prepare("ALTER TABLE job_applications ADD COLUMN interview_email_sent_at TEXT").run();
+	}
+}
+
+/**
+ * Send the interview invitation to one candidate, at most once ever.
+ *
+ * `interview_email_sent_at` is claimed with a conditional UPDATE BEFORE the
+ * send, so two quick toggles (or two tabs) cannot both send. The claim marks
+ * the one attempt: a failed attempt is visible in `email_logs` and in the
+ * returned reason, and is not retried by toggling again. Never throws.
+ */
+export async function sendInterviewEmail(
+	db: D1Database,
+	env: Record<string, unknown>,
+	applicationId: string,
+): Promise<InterviewEmailResult> {
+	try {
+		await ensureInterviewColumn(db);
+		const row = await db
+			.prepare(
+				`SELECT id, first_name, last_name, email, positions, interview_email_sent_at
+				   FROM job_applications WHERE id = ?`,
+			)
+			.bind(applicationId)
+			.first<{
+				id: string;
+				first_name: string;
+				last_name: string;
+				email: string | null;
+				positions: string | null;
+				interview_email_sent_at: string | null;
+			}>();
+		if (!row) return { status: "skipped", reason: "Application not found." };
+		const email = (row.email ?? "").trim();
+		if (!email) {
+			return {
+				status: "skipped",
+				reason: "This candidate left no email address, so no interview email was sent.",
+			};
+		}
+		if (row.interview_email_sent_at) {
+			return { status: "skipped", reason: "An interview email was already sent to this candidate." };
+		}
+
+		const claim = await db
+			.prepare(
+				`UPDATE job_applications SET interview_email_sent_at = ?
+				  WHERE id = ? AND interview_email_sent_at IS NULL`,
+			)
+			.bind(new Date().toISOString(), applicationId)
+			.run();
+		if (!claim.meta?.changes) {
+			return { status: "skipped", reason: "An interview email was already sent to this candidate." };
+		}
+
+		await ensureEmailSchema(db);
+		const skip = (reason: string) =>
+			logSendSkipped(db, {
+				templateId: "tpl-recruit-interview",
+				recipientId: applicationId,
+				email,
+				reason,
+			});
+
+		let mailer: Mailer;
+		try {
+			mailer = createMailer(env);
+		} catch (err) {
+			const reason = err instanceof Error ? err.message : "Email sending not configured";
+			await skip(reason);
+			return { status: "failed", reason };
+		}
+		const template = await loadTemplate(db, "tpl-recruit-interview");
+		if (!template) {
+			await skip("template tpl-recruit-interview not found");
+			return { status: "failed", reason: "The interview email template is missing." };
+		}
+
+		const recipient: Recipient = {
+			id: applicationId,
+			email,
+			name: row.first_name || null,
+			unsubscribe_token: "",
+		};
+		try {
+			await sendOne(mailer, db, {
+				template,
+				recipient,
+				baseUrl: PUBLIC_SITE_URL,
+				extraVars: {
+					// Real first name only: the template drops the name when blank.
+					first_name: row.first_name || "",
+					positions: parseStoredList(row.positions).map(humanize).join(", "),
+				},
+			});
+		} catch (err) {
+			// sendOne already logged the failed row.
+			return { status: "failed", reason: err instanceof Error ? err.message : String(err) };
+		}
+		return { status: "sent" };
+	} catch (err) {
+		console.error("interview email crashed", err);
+		return { status: "failed", reason: "The interview email could not be sent." };
+	}
+}

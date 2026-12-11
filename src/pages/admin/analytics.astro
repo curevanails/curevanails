@@ -1,0 +1,261 @@
+---
+import { env } from "cloudflare:workers";
+import AdminSidebar from "../../components/AdminSidebar.astro";
+import { adminNav } from "../../utils/admin-nav";
+import { dayOf, ensureAnalyticsSchema } from "../../utils/analytics";
+import { ensureWaitlistSchema } from "../../utils/waitlist-db";
+
+// Server-rendered, never cached; gated by src/middleware.ts.
+export const prerender = false;
+
+const nav = adminNav();
+const range = Astro.url.searchParams.get("range") === "28" ? 28 : 7;
+const db = env.DB as D1Database;
+const today = new Date();
+const sinceOf = (n: number) => dayOf(new Date(today.getTime() - (n - 1) * 86_400_000));
+
+type Row = Record<string, string | number | null>;
+interface Summary { visitors: number; views: number; signups: number; referred: number; applyStart: number; applySubmit: number; applications: number }
+let loadError: string | null = null;
+const summaries: Record<number, Summary> = {};
+let topPages: Row[] = [];
+let topRefs: Row[] = [];
+let bySource: Row[] = [];
+let channels: { channel: string; visitors: number; signups: number }[] = [];
+
+async function all(sql: string, ...binds: unknown[]): Promise<Row[]> {
+	return ((await db.prepare(sql).bind(...binds).all<Row>()).results ?? []) as Row[];
+}
+async function num(sql: string, ...binds: unknown[]): Promise<number> {
+	const r = await db.prepare(sql).bind(...binds).first<{ n: number }>();
+	return Number(r?.n ?? 0);
+}
+
+try {
+	await ensureAnalyticsSchema(db);
+	await ensureWaitlistSchema(db);
+	for (const n of [7, 28]) {
+		const since = sinceOf(n);
+		let applications = 0;
+		try {
+			applications = await num("SELECT COUNT(*) AS n FROM job_applications WHERE substr(created_at,1,10) >= ?", since);
+		} catch {
+			/* job_applications is created lazily; none yet */
+		}
+		summaries[n] = {
+			// The visitor id rotates daily, so this is daily uniques summed over the window.
+			visitors: await num("SELECT COUNT(*) AS n FROM (SELECT DISTINCT day, visitor FROM analytics_events WHERE kind='pageview' AND day >= ?)", since),
+			views: await num("SELECT COUNT(*) AS n FROM analytics_events WHERE kind='pageview' AND day >= ?", since),
+			signups: await num("SELECT COUNT(*) AS n FROM waitlist WHERE substr(created_at,1,10) >= ?", since),
+			referred: await num("SELECT COUNT(*) AS n FROM waitlist WHERE substr(created_at,1,10) >= ? AND referred_by IS NOT NULL AND referred_by <> ''", since),
+			applyStart: await num("SELECT COUNT(*) AS n FROM analytics_events WHERE kind='event' AND name='apply_start' AND day >= ?", since),
+			applySubmit: await num("SELECT COUNT(*) AS n FROM analytics_events WHERE kind='event' AND name='apply_submit' AND day >= ?", since),
+			applications,
+		};
+	}
+	const since = sinceOf(range);
+	topPages = await all("SELECT path AS k, COUNT(*) AS views, COUNT(DISTINCT day || visitor) AS visitors FROM analytics_events WHERE kind='pageview' AND day >= ? GROUP BY path ORDER BY views DESC LIMIT 10", since);
+	topRefs = await all("SELECT ref_host AS k, COUNT(*) AS views FROM analytics_events WHERE kind='pageview' AND ref_host IS NOT NULL AND day >= ? GROUP BY ref_host ORDER BY views DESC LIMIT 10", since);
+	bySource = await all("SELECT utm_source AS k, COUNT(*) AS views, COUNT(DISTINCT day || visitor) AS visitors FROM analytics_events WHERE kind='pageview' AND utm_source IS NOT NULL AND day >= ? GROUP BY utm_source ORDER BY views DESC LIMIT 10", since);
+	const vis = await all("SELECT COALESCE(utm_source, ref_host, 'direct') AS k, COUNT(DISTINCT day || visitor) AS n FROM analytics_events WHERE kind='pageview' AND day >= ? GROUP BY k", since);
+	const sig = await all("SELECT COALESCE(NULLIF(utm_source,''), NULLIF(referrer_host,''), 'direct') AS k, COUNT(*) AS n FROM waitlist WHERE substr(created_at,1,10) >= ? GROUP BY k", since);
+	const map = new Map<string, { channel: string; visitors: number; signups: number }>();
+	for (const r of vis) map.set(String(r.k), { channel: String(r.k), visitors: Number(r.n), signups: 0 });
+	for (const r of sig) {
+		const e = map.get(String(r.k)) ?? { channel: String(r.k), visitors: 0, signups: 0 };
+		e.signups = Number(r.n);
+		map.set(String(r.k), e);
+	}
+	channels = [...map.values()].sort((x, y) => y.visitors + y.signups - (x.visitors + x.signups));
+} catch (err) {
+	loadError = err instanceof Error ? err.message : String(err);
+	console.error("admin: failed to load analytics", err);
+}
+
+const pct = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toFixed(1)}%` : "—");
+const cur = summaries[range];
+---
+
+<!DOCTYPE html>
+<html class="light" lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta content="width=device-width, initial-scale=1.0" name="viewport" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>Analytics · Cure Và Admin</title>
+		<script is:inline src="https://cdn.tailwindcss.com?plugins=forms"></script>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap"
+			rel="stylesheet"
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+			rel="stylesheet"
+		/>
+		<style is:inline>
+			.material-symbols-outlined {
+				font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+				vertical-align: middle;
+			}
+			/* Sidebar mobile drawer */
+			@media (max-width: 1023px) {
+				#sidebar { transform: translateX(-100%); }
+				#sidebar.open { transform: translateX(0); }
+			}
+		</style>
+		<script is:inline id="tailwind-config">
+			tailwind.config = {
+				darkMode: "class",
+				theme: {
+					extend: {
+						colors: {
+							brand: {
+								// TRIAL palette "Stone" — olive in place of TailAdmin's blue
+								25: "#F6F7F3", 50: "#EEF0E9", 100: "#DFE3D6", 200: "#C6CDB9",
+								300: "#A6B096", 400: "#8C977B", 500: "#6B7560", 600: "#555E4B",
+								700: "#454D3D", 800: "#383F32", 900: "#2E3429", 950: "#1B1F18",
+							},
+							// warm stone in place of the cool blue-grey (white on brand-500 4.8:1,
+							// gray-500 4.9:1 on the #F5F1E8 page, gray-400 4.7:1 on white)
+							gray: {
+								25: "#FBF9F5", 50: "#F5F1E8", 100: "#EDE7DB", 200: "#E3DACA",
+								300: "#CFC4B1", 400: "#7A7368", 500: "#6E6860", 600: "#58564F",
+								700: "#45433F", 800: "#2D2D2D", 900: "#232323", 950: "#1A1A1A",
+							},
+						},
+						fontFamily: { sans: ["Outfit", "sans-serif"] },
+						boxShadow: {
+							"theme-xs": "0 1px 2px 0 rgba(16,24,40,0.05)",
+							"theme-sm": "0 1px 3px 0 rgba(16,24,40,0.1), 0 1px 2px -1px rgba(16,24,40,0.1)",
+						},
+					},
+				},
+			};
+		</script>
+	</head>
+	<body class="font-sans text-gray-800">
+		<AdminSidebar active="analytics" />
+		<div class="lg:ml-[290px]">
+			<header class="sticky top-0 z-30 border-b border-gray-200 bg-white/90 backdrop-blur">
+				<div class="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+					<div class="flex items-center gap-3">
+						<button id="sidebar-toggle" type="button" aria-label="Toggle menu" class="grid h-10 w-10 place-items-center rounded-lg border border-gray-200 text-gray-600 transition hover:bg-gray-50 lg:hidden">
+							<span class="material-symbols-outlined">menu</span>
+						</button>
+						<div>
+							<h1 class="text-lg font-semibold leading-none text-gray-800">Analytics</h1>
+							<p class="mt-1 text-xs text-gray-500">First-party, cookieless. Visitor ids rotate daily.</p>
+						</div>
+					</div>
+					<div class="flex items-center gap-2">
+						{[7, 28].map((n) => (
+							<a href={`${nav.analytics}?range=${n}`} aria-current={range === n ? "page" : undefined}
+								class={`rounded-lg border px-3.5 py-2 text-sm font-medium shadow-theme-xs transition ${range === n ? "border-brand-200 bg-brand-50 text-brand-600" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+								{n} days
+							</a>
+						))}
+						<a href={nav.logout} class="rounded-lg border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-600 shadow-theme-xs transition hover:bg-gray-50">Sign out</a>
+					</div>
+				</div>
+			</header>
+
+			<main class="mx-auto max-w-[1400px] space-y-5 px-4 py-6 sm:px-6">
+				{loadError && (
+					<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+						<strong>Couldn’t load analytics:</strong> {loadError}
+					</div>
+				)}
+				{!loadError && cur && (
+					<>
+						<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+							{[
+								{ label: "Unique visitors", note: "daily uniques, summed", k: "visitors" },
+								{ label: "Page views", note: "", k: "views" },
+								{ label: "Waitlist signups", note: "from the waitlist table", k: "signups" },
+								{ label: "Referral share", note: "signups with a referrer", k: "ref" },
+							].map((c) => (
+								<div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs">
+									<div class="text-sm text-gray-500">{c.label}</div>
+									<div class="mt-2 text-2xl font-bold text-gray-800" data-kpi={c.k}>
+										{c.k === "ref" ? pct(cur.referred, cur.signups) : summaries[range][c.k as "visitors" | "views" | "signups"]}
+									</div>
+									<div class="mt-1 text-xs text-gray-500">
+										{range} days · {[7, 28].filter((n) => n !== range).map((n) => `${n}d: ${c.k === "ref" ? pct(summaries[n].referred, summaries[n].signups) : summaries[n][c.k as "visitors" | "views" | "signups"]}`).join("")}
+										{c.note ? ` · ${c.note}` : ""}
+									</div>
+								</div>
+							))}
+						</div>
+
+						<div class="grid gap-5 lg:grid-cols-2">
+							{[
+								{ title: "Top pages", rows: topPages, cols: ["Path", "Views", "Visitors"], id: "pages" },
+								{ title: "Top referrer hosts", rows: topRefs, cols: ["Host", "Views"], id: "refs" },
+								{ title: "By utm_source", rows: bySource, cols: ["Source", "Views", "Visitors"], id: "sources" },
+							].map((t) => (
+								<section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs" data-table={t.id}>
+									<h2 class="border-b border-gray-100 px-5 py-3.5 text-sm font-semibold text-gray-800">{t.title}</h2>
+									{t.rows.length === 0 ? (
+										<p class="px-5 py-6 text-sm text-gray-500">Nothing recorded yet.</p>
+									) : (
+										<table class="w-full text-sm">
+											<thead><tr class="bg-gray-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
+												{t.cols.map((c, i) => <th class={`px-5 py-2.5 font-medium ${i > 0 ? "text-right" : ""}`}>{c}</th>)}
+											</tr></thead>
+											<tbody>
+												{t.rows.map((r) => (
+													<tr class="border-t border-gray-100">
+														<td class="px-5 py-2.5 font-mono text-[13px] text-gray-700">{r.k}</td>
+														<td class="px-5 py-2.5 text-right text-gray-700">{r.views}</td>
+														{t.cols.length > 2 && <td class="px-5 py-2.5 text-right text-gray-700">{r.visitors}</td>}
+													</tr>
+												))}
+											</tbody>
+										</table>
+									)}
+								</section>
+							))}
+
+							<section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs" data-table="channels">
+								<h2 class="border-b border-gray-100 px-5 py-3.5 text-sm font-semibold text-gray-800">Conversion by channel ({range} days)</h2>
+								{channels.length === 0 ? (
+									<p class="px-5 py-6 text-sm text-gray-500">Nothing recorded yet.</p>
+								) : (
+									<table class="w-full text-sm">
+										<thead><tr class="bg-gray-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
+											<th class="px-5 py-2.5 font-medium">Channel</th>
+											<th class="px-5 py-2.5 text-right font-medium">Visitors</th>
+											<th class="px-5 py-2.5 text-right font-medium">Signups</th>
+											<th class="px-5 py-2.5 text-right font-medium">Conversion</th>
+										</tr></thead>
+										<tbody>
+											{channels.map((c) => (
+												<tr class="border-t border-gray-100">
+													<td class="px-5 py-2.5 text-gray-700">{c.channel}</td>
+													<td class="px-5 py-2.5 text-right text-gray-700">{c.visitors}</td>
+													<td class="px-5 py-2.5 text-right text-gray-700">{c.signups}</td>
+													<td class="px-5 py-2.5 text-right text-gray-700">{pct(c.signups, c.visitors)}</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								)}
+								<p class="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">Channel is utm_source, else referrer host, else direct. Overall: {pct(cur.signups, cur.visitors)} of daily visitors signed up.</p>
+							</section>
+
+							<section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs" data-table="apply">
+								<h2 class="text-sm font-semibold text-gray-800">Applications ({range} days)</h2>
+								<dl class="mt-3 grid grid-cols-3 gap-4 text-sm">
+									<div><dt class="text-gray-500">Form started</dt><dd class="mt-1 text-2xl font-bold text-gray-800">{cur.applyStart}</dd></div>
+									<div><dt class="text-gray-500">Submitted (event)</dt><dd class="mt-1 text-2xl font-bold text-gray-800">{cur.applySubmit}</dd></div>
+									<div><dt class="text-gray-500">Applications received</dt><dd class="mt-1 text-2xl font-bold text-gray-800">{cur.applications}</dd></div>
+								</dl>
+								<p class="mt-3 text-xs text-gray-500">Completion: {pct(cur.applications, cur.applyStart)} of starts (applications received ÷ <code>apply_start</code>).</p>
+							</section>
+						</div>
+					</>
+				)}
+			</main>
+		</div>
+	</body>
+</html>

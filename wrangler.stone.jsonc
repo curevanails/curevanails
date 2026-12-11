@@ -1,0 +1,48 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// THEME PREVIEW — palette "Stone" (ivory + travertine, one touch of olive),
+	// built from the trial/palette-stone branch so the client can review it on
+	// a real URL. A separate Worker, so the live site (`curevanails`, on
+	// curevanails.com) is never touched:
+	//   https://stone.curevanails.com
+	// Deploy with `pnpm deploy:stone`. Delete the Worker (and this file) once the
+	// palette is signed off or dropped:
+	//   wrangler delete --name curevanails-stone
+	//
+	// ⚠ It shares the PRODUCTION D1, R2 and KV with the main site, exactly like
+	// `getready` and `admin` do. A waitlist sign-up or a job application sent
+	// from this preview is a real one: it lands in the live tables and the
+	// welcome / thank-you email goes out.
+	"name": "curevanails-stone",
+	"main": "./src/worker.ts",
+	"compatibility_date": "2026-02-24",
+	"compatibility_flags": ["nodejs_compat"],
+	"send_email": [{ "name": "EMAIL" }],
+	"routes": [{ "pattern": "stone.curevanails.com", "custom_domain": true }],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "curevanails",
+			"database_id": "fcc8f06b-3ddf-4cae-953f-b9fce243eed8",
+		},
+	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA",
+			"bucket_name": "curevanails-media",
+		},
+	],
+	"kv_namespaces": [
+		{
+			"binding": "SESSION",
+			"id": "e43a37563faa4521865018e6b08461bf",
+		},
+	],
+	// No ADMIN_PASSWORD secret is set on this Worker, so /admin answers 404
+	// here (src/middleware.ts) — the preview exposes no dashboard.
+	"vars": {
+		"SES_TOPIC_ARN": "arn:aws:sns:us-east-1:462355914425:cureva-ses-events",
+		"SES_CONFIGURATION_SET": "",
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAEqCGMiaY9hyOCaI",
+	},
+}

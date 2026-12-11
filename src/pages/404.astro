@@ -2,11 +2,12 @@
 import Base from "../layouts/Base.astro";
 ---
 
-<Base title="Page not found">
+<Base title="Page not found" description="This page doesn’t exist. Find Cure Và’s opening news and waitlist from the homepage." noCanonical robots="noindex, follow">
 	<div class="not-found ct-wrap">
-		<h1>404</h1>
-		<p>The page you're looking for doesn't exist.</p>
-		<p><a class="btn" href="/" data-mag>Go back home</a></p>
+		<h1>Not <em>here.</em></h1>
+		<p>The page you're looking for doesn't exist, or has moved.</p>
+		<p class="not-found-ctas"><a class="btn" href="/coming-soon#waitlist" data-mag>Join the waitlist</a>
+			<a class="btn btn--outline" href="/posts" data-mag>Read the Journal</a></p>
 	</div>
 </Base>
 

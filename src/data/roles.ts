@@ -25,7 +25,7 @@ export const ROLES: Role[] = [
 		title: "Nail Technician",
 		openings: 2,
 		employment: "Full-time / Part-time",
-		body: "We're looking for someone who takes pride in their work, enjoys creating meaningful connections with clients, and wants to grow with a team that's redefining the salon experience.",
+		body: "We’re looking for someone who takes pride in their work, enjoys creating meaningful connections with clients, and wants to grow with a team that’s redefining the salon experience.",
 		points: [
 			"Licensed (or eligible for Utah licensure)",
 			"Kind, dependable, and detail-oriented",
@@ -36,7 +36,7 @@ export const ROLES: Role[] = [
 		title: "Esthetician",
 		openings: 2,
 		employment: "Full-time / Part-time",
-		body: "We're looking for someone who genuinely enjoys helping others feel confident, values a calm and welcoming environment, and wants to be part of building something special from the beginning.",
+		body: "We’re looking for someone who genuinely enjoys helping others feel confident, values a calm and welcoming environment, and wants to be part of building something special from the beginning.",
 		points: [
 			"Licensed (or eligible for Utah licensure)",
 			"Warm, caring, and professional",
@@ -47,7 +47,7 @@ export const ROLES: Role[] = [
 		title: "Lash & Brow Specialist",
 		openings: 1,
 		employment: "Full-time / Part-time",
-		body: "We're looking for someone who appreciates natural beauty, pays attention to the little details, and enjoys building lasting relationships with every client.",
+		body: "We’re looking for someone who appreciates natural beauty, pays attention to the little details, and enjoys building lasting relationships with every client.",
 		points: [
 			"Licensed (or eligible for Utah licensure)",
 			"Patient, reliable, and detail-oriented",
@@ -58,11 +58,11 @@ export const ROLES: Role[] = [
 		title: "Cosmetologist",
 		openings: 1,
 		employment: "Full-time / Part-time",
-		body: "We're looking for someone who enjoys working with people, embraces learning new techniques, and wants to help shape the culture of a growing wellness-focused studio.",
+		body: "We’re looking for someone who enjoys working with people, embraces learning new techniques, and wants to help shape the culture of a growing wellness-focused studio.",
 		points: [
 			"Licensed (or eligible for Utah licensure)",
 			"Positive, adaptable, and team-oriented",
-			"Interested in growing with CURE VÀ",
+			"Interested in growing with Cure Và",
 		],
 	},
 ];

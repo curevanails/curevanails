@@ -20,5 +20,8 @@ Disallow: /mail
 Disallow: /mail/
 Disallow: /api/
 Disallow: /unsubscribe/
+# Referral share links and the pre-launch home variant are not content.
+Disallow: /r/
+Disallow: /home
 
 Sitemap: https://curevanails.com/sitemap.xml

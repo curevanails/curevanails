@@ -1,8 +1,20 @@
 ---
-// Site root: redirect visitors to the public "Coming Soon" splash.
-// (On the getready/admin standalone Workers the root is rewritten earlier in
-// src/middleware.ts, so this redirect only applies to the main site.)
+/**
+ * The site root. Flag off (default): redirect to the public "Coming Soon"
+ * splash, keeping the query string so UTM and ?ref= attribution survive.
+ * Flag on (HOME_MODE=home): serve the homepage here. home.astro is both the
+ * /home page and the body rendered below — one source, so the two cannot
+ * drift — and at `/` it is indexable with canonical `/`.
+ * (On the getready/admin standalone Workers the root is rewritten earlier in
+ * src/middleware.ts, so this only applies to the main site.)
+ */
+import Home from "./home.astro";
+import { ENABLED } from "../data/flags";
+
 export const prerender = false;
 
-return Astro.redirect("/coming-soon", 302);
+if (!ENABLED.homeAsRoot) {
+	return Astro.redirect(`/coming-soon${Astro.url.search}`, 302);
+}
 ---
+<Home />

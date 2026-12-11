@@ -214,6 +214,11 @@ flowchart LR
 
 ---
 
+> R1 changes (templates, interview email, `upgradeKnownTemplates`, owner-run
+> `scripts/email-templates-r1.sql`) are recorded in [`EMAIL.md`](EMAIL.md);
+> the `waitlist` subscriber table gained attribution, referral and profile
+> columns, listed in [`../ARCHITECTURE.md`](../ARCHITECTURE.md) section 8.
+
 ## 6. Data model (email tables)
 
 ```mermaid

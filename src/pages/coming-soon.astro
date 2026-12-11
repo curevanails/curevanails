@@ -28,9 +28,11 @@ import runtimeUrl from "../../design/version-h/js/runtime.js?url";
 import WaitlistForm from "../components/vh/WaitlistForm.astro";
 import CursorGround from "../components/vh/CursorGround.astro";
 import Seo from "../components/vh/Seo.astro";
+import LocalBusinessLd from "../components/vh/LocalBusinessLd.astro";
+import { STUDIO, CLAIMS, studioAddressLines, studioEmail, studioInstagram } from "../data/studio";
+import { ENABLED } from "../data/flags";
 import {
 	OPENING,
-	OPENING_ISO,
 	OPENING_SEASON,
 	OPENING_DAY,
 	showCountdown,
@@ -40,6 +42,19 @@ import {
    right thing is already in the HTML and a visitor with JavaScript off gets
    the date rather than four empty boxes. */
 const countdown = showCountdown();
+
+const year = new Date().getFullYear();
+const addressLines = studioAddressLines();
+const helloEmail = studioEmail("hello") ?? studioEmail("careers");
+const socials: [string, string][] = [];
+for (const [label, href] of [
+	["Instagram", STUDIO.socials.instagram],
+	["TikTok", STUDIO.socials.tiktok],
+	["Facebook", STUDIO.socials.facebook],
+] as [string, string | null][]) if (href) socials.push([label, href]);
+// One profile is shown as a pill with its handle; more than one, as the icon row.
+const ig = studioInstagram();
+const soloInstagram = !!ig && socials.length === 1 && socials[0][1] === ig.url;
 ---
 
 <!doctype html>
@@ -47,45 +62,22 @@ const countdown = showCountdown();
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B1410">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#E3DACA">
+<meta name="color-scheme" content="light">
 <title>Cure Và — Opening {OPENING_SEASON}</title>
-<meta name="description" content="Cure Và — a waterless nail and skin care spa rooted in natural care and zero-gravity comfort. Opening Spring 2027 at Legacy Village, Sugar House UT.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="description" content="Cure Và — a waterless nail and skin care spa rooted in natural care and zero-gravity comfort. Opening Spring 2027 at Legacy Village, Sugar House, UT.">
 <Seo
   title={`Cure Và — Opening ${OPENING_SEASON}`}
-  description="Cure Và — a waterless nail and skin care spa rooted in natural care and zero-gravity comfort. Opening Spring 2027 at Legacy Village, Sugar House UT."
+  description="Cure Và — a waterless nail and skin care spa rooted in natural care and zero-gravity comfort. Opening Spring 2027 at Legacy Village, Sugar House, UT."
 />
 
-<!-- The studio itself. This is the page a search for "nail salon Sugar
-     House" should land on, so it carries the LocalBusiness record: name,
-     address, phone, hours and the opening date. `BeautySalon` is the
-     schema.org type for exactly this. -->
-<script type="application/ld+json" is:inline set:html={JSON.stringify({
-  "@context": "https://schema.org",
-  "@type": "BeautySalon",
-  name: "Cure Và",
-  description: "A waterless nail and skin care spa rooted in natural care and zero-gravity comfort — an intentionally quiet space to disconnect, reset, and slow down.",
-  url: "https://curevanails.com/",
-  image: "https://curevanails.com/og.jpg",
-  telephone: "+1-801-425-3581",
-  email: "hello@cureva.co",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Legacy Village",
-    addressLocality: "Sugar House",
-    addressRegion: "UT",
-    addressCountry: "US",
-  },
-  openingHoursSpecification: [{
-    "@type": "OpeningHoursSpecification",
-    dayOfWeek: ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
-    opens: "09:00", closes: "19:00",
-  }],
-  areaServed: "Salt Lake City, Utah",
-  knowsAbout: ["Waterless manicure","Pedicure","Facials","Lash lift","Brow shaping"],
-  slogan: "A new way to experience nail care.",
-  foundingDate: OPENING_ISO,
-})} />
+<!-- The studio itself: BeautySalon from STUDIO (no email, founding date,
+     hours or booking action while those are unknown or closed). -->
+<LocalBusinessLd />
 
 <script type="application/ld+json" is:inline set:html={JSON.stringify({
   "@context": "https://schema.org",
@@ -118,24 +110,65 @@ const countdown = showCountdown();
    Composed from tokens; names no colour. ═══════════════════════════════ */
 .cs{position:relative;min-height:100svh;display:grid;align-items:end;overflow:clip}
 .cs-shot{position:absolute;inset:0;z-index:0}
-.cs-shot img{width:100%;height:100%;object-fit:cover}
+.cs-shot img{width:100%;height:100%;object-fit:cover;filter:saturate(1.08) contrast(1.03)}
 /* the scrim is cut for WHERE THE COPY IS, not for the whole frame — the
    right half keeps its daylight. On a phone the copy fills the width, so
    the scrim becomes a foot to the frame instead. */
 .cs-shot::after{content:"";position:absolute;inset:0;
   background:linear-gradient(180deg,hsl(var(--background) / .66),
     hsl(var(--background) / .34) 46%,hsl(var(--background) / .88))}
+/* ON A PHONE THE ROOM GETS ITS OWN BAND. Spread behind the whole column
+   (intro + panel + plate, ~1,000px), the landscape photo was cropped to a
+   sliver of blank wall and washed out by the scrim — the hero had no room
+   in it. Below 900px the photo is a band at the top, the copy starts in its
+   lower third, and the scrim only fades the band's foot into the ground. */
+@media (max-width:899px){
+  .cs-shot{bottom:auto;height:min(48svh,27rem)}
+  .cs-shot img{object-position:42% 50%}
+  .cs-shot::after{background:linear-gradient(180deg,hsl(var(--background) / .5),
+    hsl(var(--background) / .04) 18%,hsl(var(--background) / .08) 58%,
+    hsl(var(--background) / .9) 90%,hsl(var(--background)))}
+  .cs .cs-in{padding-top:max(25svh,10.5rem)}
+}
+/* DESKTOP ONLY: the scrim is cut for the copy column and lets the right half
+   (where the olive panel sits) keep the room's daylight. `html body` outranks
+   palette-stone's `html .cs-shot::after`. First layer is a foot so the
+   credit and contact line read. Phone stops above are untouched. */
 @media (min-width:900px){
-  .cs-shot::after{background:linear-gradient(100deg,hsl(var(--background) / .92) 14%,
-    hsl(var(--background) / .58) 52%,hsl(var(--background) / .2))}
+  html body .cs-shot::after{background:
+    linear-gradient(0deg,hsl(var(--background) / .9),transparent 9rem),
+    linear-gradient(90deg,hsl(var(--background) / .9) 0 30%,
+      hsl(var(--background) / .6) 56%,hsl(var(--background) / .1) 74%,transparent 88%)}
+}
+@media (min-width:1200px){
+  html body .cs-shot::after{background:
+    linear-gradient(0deg,hsl(var(--background) / .9),transparent 9rem),
+    linear-gradient(90deg,hsl(var(--background) / .9) 0 22%,
+      hsl(var(--background) / .55) 42%,hsl(var(--background) / .08) 64%,transparent 80%)}
 }
 .cs-in{position:relative;z-index:1;width:100%;max-width:var(--maxw);margin-inline:auto;
   padding:clamp(3rem,10vh,6rem) var(--gut) clamp(1.4rem,3.5vh,2.2rem);
   display:grid;gap:clamp(1.6rem,3.4vw,2.6rem)}
-@media (min-width:900px){.cs-in{grid-template-columns:1.1fr .9fr;align-items:end}}
+.cs-in>.cs-intro{display:contents}
+.cs-in{row-gap:0}
+/* as grid items the open-day line and the countdown would stretch to the
+   column; they keep their own width, as they did inside the old block */
+.cs-intro>.cs-openday,.cs-intro>.cs-count{justify-self:start}
+.cs-panel{margin-top:1.8rem}
+@media (min-width:900px){
+  .cs-in{grid-template-columns:1.1fr .9fr;align-items:end}
+  .cs-intro>*{grid-column:1}
+  .cs-intro>.cs-panel{grid-column:2;grid-row:1 / span 6;align-self:end;margin-top:0}
+}
+/* the date line over the photograph reads in full ink: the accent measured
+   3.9:1 over the room on a phone */
+.cs-in .eyebrow{color:hsl(var(--foreground))}
 .cs-h{font-size:clamp(2.6rem,7.4vw,6rem);letter-spacing:-.036em;line-height:.96;
   color:hsl(var(--primary));margin-top:.9rem}
 .cs-h em{font-style:italic;color:hsl(var(--accent))}
+/* focus lands here after the dialog closes: a ring for the keyboard only */
+.cs-h:focus:not(:focus-visible){outline:none}
+.cs-h:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:4px}
 .cs-say{margin-top:1.2rem;max-width:46ch}
 
 /* ── the countdown ────────────────────────────────────────────────────
@@ -149,51 +182,73 @@ const countdown = showCountdown();
 .cs-count b{display:block;font-family:Fraunces,"Iowan Old Style",Georgia,serif;
   font-weight:300;font-variation-settings:"opsz" 144,"SOFT" 12,"WONK" 0;
   font-size:clamp(1.5rem,3.4vw,2.1rem);line-height:1;letter-spacing:-.02em;
-  color:hsl(var(--primary))}
-.cs-count span{display:block;margin-top:.35rem;font-size:.58rem;font-weight:800;
+  color:hsl(var(--primary));
+  /* Fraunces' figures are proportional even under tabular-nums, so the
+     cell holds a fixed width and centres the digits: a changing second
+     cannot nudge its neighbours */
+  min-width:2.4ch;margin-inline:auto;text-align:center}
+.cs-count span{display:block;margin-top:.35rem;font-size:.7rem;font-weight:800;
   letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
 
 /* ── the open day, when the opening is too far off to count down to ───
    A counter reading "191 days" is a number, not anticipation, and it ticks
    for six months while nothing happens. Outside the window the page states
-   the date instead, in the countdown's own plate so the two swap without
-   the section changing shape. */
-.cs-openday{display:inline-block;margin-top:1.9rem;padding:.8rem 1.15rem;
-  border-radius:var(--radius-sm);background:hsl(var(--background) / .5);
-  box-shadow:inset 0 0 0 1px var(--border-hairline-2);text-align:center}
-@media (pointer:coarse){.cs-openday{background:hsl(var(--card))}}
-.cs-openday b{display:block;font-family:Fraunces,"Iowan Old Style",Georgia,serif;
+   the date instead, as one quiet inline fact: the date in the accent, a
+   hairline, then its label. No plate; the panel beside it is the one mass. */
+.cs-openday{display:flex;align-items:center;gap:.9rem;margin-top:1.9rem}
+.cs-openday b{font-family:Fraunces,"Iowan Old Style",Georgia,serif;
   font-weight:300;font-variation-settings:"opsz" 144,"SOFT" 12,"WONK" 0;
-  font-size:clamp(1.5rem,3.4vw,2.1rem);line-height:1;letter-spacing:-.02em;
-  color:hsl(var(--primary))}
-.cs-openday span{display:block;margin-top:.4rem;font-size:.58rem;font-weight:800;
+  font-size:clamp(1.25rem,2.2vw,1.6rem);line-height:1;letter-spacing:-.02em;
+  color:hsl(var(--accent))}
+.cs-openday span{display:flex;align-items:center;gap:.9rem;font-size:.7rem;font-weight:800;
   letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.cs-openday span::before{content:"";width:1px;height:1.8rem;background:var(--border-hairline)}
 
 .cs-cta{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.9rem}
-.cs-hiring{margin-top:1.1rem;font-size:.8rem;color:hsl(var(--muted-foreground));max-width:52ch}
-.cs-meta{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.4rem}
 
+/* the olive anchor: `.on-olive` re-themes every token, so this is the
+   ground itself with a hairline, and the form is the page's one action */
 .cs-panel{padding:clamp(1.2rem,2.6vw,2rem);border-radius:var(--radius-lg);
-  background:hsl(var(--background) / .68);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  box-shadow:inset 0 0 0 1px var(--border-hairline-2)}
-@media (pointer:coarse){.cs-panel{background:hsl(var(--card));
-  backdrop-filter:none;-webkit-backdrop-filter:none}}
-.cs-panel h2{font-size:clamp(1.15rem,1.6vw,1.4rem);line-height:1.14}
+  background:hsl(var(--background));
+  box-shadow:inset 0 0 0 1px var(--border-hairline),var(--sh-d)}
+.cs-panel h2{font-size:clamp(1.6rem,2.4vw,2.2rem);line-height:1.08}
 .cs-panel .cs-panel-say{margin-top:.6rem;font-size:.88rem;color:hsl(var(--muted-foreground))}
 .cs-panel .wl{margin-top:1.4rem}
 
 /* ── the foot: socials + credit ───────────────────────────────────────── */
 .cs-foot{position:relative;z-index:1;width:100%;max-width:var(--maxw);margin-inline:auto;
-  padding:0 var(--gut) clamp(1.4rem,3.5vh,2.2rem);display:flex;flex-wrap:wrap;
+  padding:1rem var(--gut) clamp(1.4rem,3.5vh,2.2rem);display:flex;flex-wrap:wrap;
+  border-top:1px solid var(--border-hairline);
   gap:.9rem 1.4rem;align-items:center;justify-content:space-between}
 .cs-credit{font-size:.72rem;color:hsl(var(--muted-foreground))}
+.cs-contact{display:flex;flex-wrap:wrap;gap:.2rem 1rem;font-style:normal;font-size:.72rem;
+  color:hsl(var(--muted-foreground))}
+.cs-contact a,.cs-legal a{color:inherit;text-decoration:underline;
+  text-decoration-color:hsl(var(--accent));text-underline-offset:.2em}
+.cs-contact a,.cs-legal a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+.cs-contact span{display:inline-flex;align-items:center;min-height:44px}
+.cs-contact a:hover,.cs-legal a:hover{color:hsl(var(--primary))}
+.cs-legal{display:flex;gap:1rem;font-size:.72rem;color:hsl(var(--muted-foreground))}
 .cs-soc{display:flex;gap:.5rem;list-style:none;margin:0;padding:0}
-.cs-soc a{display:grid;place-items:center;width:34px;height:34px;border-radius:999px;
+.cs-soc a{display:grid;place-items:center;width:44px;height:44px;border-radius:999px;
   color:hsl(var(--muted-foreground));box-shadow:inset 0 0 0 1px var(--border-hairline);
   transition:color .3s var(--ease),box-shadow .3s var(--ease)}
 .cs-soc a:hover{color:hsl(var(--primary));box-shadow:inset 0 0 0 1px hsl(var(--accent))}
 .cs-soc svg{width:16px;height:16px}
+.cs-right{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem 1rem}
+.cs-ig{display:inline-flex;align-items:center;gap:.55rem;min-height:44px;padding:.3rem .9rem .3rem .3rem;
+  border-radius:999px;box-shadow:inset 0 0 0 1px var(--border-hairline);
+  color:hsl(var(--foreground));text-decoration:none;
+  transition:box-shadow .3s var(--ease)}
+.cs-ig-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:999px;flex:none;
+  background:hsl(var(--foreground));color:hsl(var(--background))}
+.cs-ig-ic svg{width:16px;height:16px}
+.cs-ig-h{font-size:.76rem;font-weight:600;color:hsl(var(--foreground))}
+.cs-ig-arw{flex:none;color:hsl(var(--muted-foreground));transition:translate .3s var(--ease)}
+.cs-ig:hover{box-shadow:inset 0 0 0 1px hsl(var(--accent))}
+.cs-ig:hover .cs-ig-arw{translate:2px -2px}
+.cs-ig:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.cs-ig,.cs-ig-arw{transition:none}.cs-ig:hover .cs-ig-arw{translate:none}}
 
 /* ══ the first-visit dialog ═══════════════════════════════════════════
    A real <dialog> opened with showModal(): focus containment, Escape, the
@@ -207,8 +262,22 @@ const countdown = showCountdown();
    unlock the page underneath an open dialog about a second after it
    opened. */
 html.ask-open{overflow:hidden}
-.ask::backdrop{background:hsl(var(--background) / .72);
-  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+/* a soft scrim, not a wall: the room stays visible behind the question */
+.ask::backdrop{background:hsl(var(--background) / .38);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+/* enter: a short fade-and-settle, the backdrop fading with it. Entry only —
+   the dialog leaves by navigating or scrolling to the form, so an exit
+   transition would never be seen. */
+.ask[open]{opacity:1;scale:1;transition:opacity .25s var(--ease),scale .25s var(--ease)}
+.ask[open]::backdrop{opacity:1;transition:opacity .25s var(--ease)}
+@starting-style{
+  .ask[open]{opacity:0;scale:.96}
+  .ask[open]::backdrop{opacity:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .ask[open]{transition:opacity .25s var(--ease)}
+  @starting-style{.ask[open]{scale:1}}
+}
 .ask{border:0;padding:0;max-width:min(34rem,calc(100vw - 2rem));width:100%;
   border-radius:var(--radius-lg);background:hsl(var(--popover));
   color:hsl(var(--popover-foreground));
@@ -218,7 +287,6 @@ html.ask-open{overflow:hidden}
    which is what reads as "not centred" when the box is this size and the
    copy is this short. Two choices and a question want an axis. */
 .ask-in{padding:clamp(1.5rem,4vw,2.4rem);text-align:center}
-.ask-in .eyebrow{justify-content:center}
 .ask-opt{justify-items:center;text-align:center}
 /* ON A PHONE IT IS THE WHOLE SCREEN. A 34rem card floating on a 390px
    viewport leaves a strip of the page showing round its edges, which
@@ -239,9 +307,18 @@ html.ask-open{overflow:hidden}
   .ask-opts{grid-template-columns:1fr}
   .ask-opt{padding:1.25rem 1.2rem}
 }
-.ask-tag{margin-top:.85rem;font-size:.62rem;font-weight:800;letter-spacing:.18em;
-  text-transform:uppercase;color:hsl(var(--muted-foreground))}
-.ask h2{font-size:clamp(1.45rem,3.2vw,2rem);margin:.6rem 0}
+/* the close button: a quiet ring in the corner, 44px, on tokens only */
+.ask-x{position:absolute;top:.7rem;right:.7rem;display:grid;place-items:center;
+  width:44px;height:44px;padding:0;border:0;border-radius:999px;cursor:pointer;
+  background:hsl(var(--muted));color:hsl(var(--foreground));
+  box-shadow:inset 0 0 0 1px var(--border-hairline-2);
+  transition:box-shadow .3s var(--ease),color .3s var(--ease)}
+.ask-x:hover{box-shadow:inset 0 0 0 1.4px hsl(var(--accent))}
+.ask-x:focus-visible,.ask-opt:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+@media (max-width:639px){.ask-x{top:max(.7rem,env(safe-area-inset-top))}}
+.ask h2{font-size:clamp(1.45rem,3.2vw,2rem);margin:0 0 .6rem}
+/* The heading takes focus when the dialog opens; it is not a control, so no ring. */
+.ask h2:focus{outline:0}
 .ask h2 em{color:hsl(var(--accent))}
 .ask-say{font-size:.9rem;color:hsl(var(--muted-foreground))}
 .ask-opts{display:grid;gap:.7rem;margin-top:1.6rem}
@@ -288,12 +365,27 @@ html.ask-open{overflow:hidden}
   </div>
 
   <div class="cs-in">
-    <div>
-      <span class="eyebrow">Opening {OPENING_SEASON}</span>
-      <h1 class="cs-h">New way to experience nail care is <em>coming.</em></h1>
-      <p class="lede cs-say">A waterless nail &amp; skin care spa rooted in natural care and
-        zero-gravity comfort &mdash; an intentionally quiet space to disconnect, reset, and
-        simply slow down.</p>
+    {/* The panel sits in the DOM right after the lede, so the keyboard and a
+        screen reader meet the waitlist where a phone shows it: straight
+        after the intro. On desktop the intro dissolves into the grid and the
+        panel is placed in the right column; nothing is reordered by CSS. */}
+    <div class="cs-intro">
+      {/* When the plate below states the exact day, the eyebrow names the
+          place instead of a season — "Spring 2027" beside "March 15" read as
+          two different answers. The countdown names no date, so it keeps it. */}
+      <span class="eyebrow">{countdown ? `Opening ${OPENING_SEASON}` : "Legacy Village · Sugar House"}</span>
+      <h1 class="cs-h" tabindex="-1">A new way to experience nail care is <em>coming.</em></h1>
+      <p class="lede cs-say">A waterless nail &amp; skin care spa &mdash; natural care,
+        zero-gravity comfort, and a quiet space to slow down.</p>
+
+      <div class="cs-panel on-olive" id="waitlist">
+        <h2>Be first to <em>know.</em></h2>
+        <p class="cs-panel-say">Join the waitlist and we&rsquo;ll email you when booking opens.{CLAIMS.giftsAndSurprises && " Look out for special gifts, offers, and little surprises throughout our first year."}</p>
+        <WaitlistForm
+          source="coming-soon"
+          label="Join the waitlist"
+        />
+      </div>
 
       {countdown ? (
         <ul class="cs-count" aria-label="Countdown to opening" data-target={OPENING.toISOString()}>
@@ -306,36 +398,51 @@ html.ask-open{overflow:hidden}
         <p class="cs-openday"><b class="num">{OPENING_DAY}</b><span>Open day</span></p>
       )}
 
+      {/* One button for the one action: the waitlist panel beside this
+          column (below the intro on a phone) carries it. A second "Join the
+          waitlist" here only jumped to that panel. Hiring keeps its door;
+          the role list lives on /recruit. */}
       <p class="cs-cta">
-        <a class="btn" href="/recruit" data-mag>Join the founding team
-          <svg class="arw" width="15" height="10" viewBox="0 0 15 10" fill="none"
-            aria-hidden="true"><path d="M1 5h12M9 1l4 4-4 4" stroke="currentColor"
-            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-        <a class="btn btn--outline" href="#waitlist" data-mag>Join the waitlist</a>
+        <a class="btn btn--outline" href="/recruit" data-mag>Join the founding team</a>
       </p>
-      <p class="cs-hiring">We&rsquo;re hiring Nail Technicians, Estheticians &amp; Hosts
-        &mdash; all experience levels are welcome.</p>
     </div>
 
-    <div class="cs-panel" id="waitlist">
-      <h2>Be among the first to experience <em>CURE VÀ.</em></h2>
-      <p class="cs-panel-say">Join our waitlist to be the first to know when we open &mdash; and
-        look out for special gifts, offers, and little surprises throughout our first year.</p>
-      <WaitlistForm
-        source="coming-soon"
-        label="Join the waitlist"
-        fine="No spam. Just opening news and a few CURE VÀ surprises along the way."
-      />
-    </div>
   </div>
 
   <div class="cs-foot">
-    <span class="cs-credit">&copy; 2027 Cure Và &middot; The Gallacher Collective</span>
-    <ul class="cs-soc">
-      <li><a href="#" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a></li>
-      <li><a href="#" aria-label="TikTok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 3c.3 2.2 1.7 3.9 4 4.2v3c-1.5 0-2.9-.4-4-1.1V15a6 6 0 1 1-6-6c.3 0 .7 0 1 .1v3.1a3 3 0 1 0 2 2.8V3h3Z"/></svg></a></li>
-      <li><a href="#" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 8h2V5h-2c-1.7 0-3 1.3-3 3v2H9v3h2v6h3v-6h2.2l.8-3H14V8.5c0-.3.2-.5.5-.5H14Z"/></svg></a></li>
-    </ul>
+    <span class="cs-credit">&copy; {year} Cure Và &middot; The Gallacher Collective</span>
+    <address class="cs-contact">
+      <a href={`tel:${STUDIO.phone.e164}`}>{STUDIO.phone.display}</a>
+      {helloEmail && <a href={`mailto:${helloEmail}`}>{helloEmail}</a>}
+      <span>{addressLines.join(" \u00b7 ")}</span>
+    </address>
+    <div class="cs-right">
+    <nav class="cs-legal" aria-label="Legal">
+      {ENABLED.journal && <a href="/posts">Journal</a>}
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </nav>
+    {soloInstagram && ig && (
+      <a class="cs-ig" href={ig.url} target="_blank" rel="noopener noreferrer" aria-label={`Cure Và on Instagram, ${ig.handle}`}>
+        <span class="cs-ig-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/></svg></span>
+        <span class="cs-ig-h">{ig.handle}</span>
+        <svg class="cs-ig-arw" viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8 8 2M3.5 2H8v4.5"/></svg>
+      </a>
+    )}
+    {!soloInstagram && socials.length > 0 && (
+      <ul class="cs-soc">
+        {socials.map(([label, href]) => (
+          <li><a href={href} aria-label={label} rel="noopener" target="_blank">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              {label === "Instagram" && <><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/></>}
+              {label === "TikTok" && <path d="M14 4v10.2a3.2 3.2 0 1 1-3.2-3.2M14 4c.4 2.4 1.9 3.9 4.2 4.1"/>}
+              {label === "Facebook" && <path d="M14 21v-8h2.6l.4-3H14V8.4c0-.9.3-1.4 1.5-1.4H17V4.2A12 12 0 0 0 14.800 4C12.700 4 11 5.300 11 7.800V10H8.500v3H11v8"/>}
+            </svg>
+          </a></li>
+        ))}
+      </ul>
+    )}
+    </div>
   </div>
 </header>
 </main>
@@ -343,26 +450,29 @@ html.ask-open{overflow:hidden}
 <!-- ══ first visit: which door? ═══════════════════════════════════════ -->
 <dialog class="ask" id="ask" data-nocursor aria-labelledby="askH">
   <div class="ask-in">
-    <span class="eyebrow">Opening {OPENING_SEASON}</span>
-    <p class="ask-tag">Waterless &middot; Zero-Gravity &middot; Natural Nail &amp; Skin Care</p>
-    <h2 id="askH">What brings you to <em>CURE VÀ?</em></h2>
-    <p class="ask-say">Point us the right way and we&rsquo;ll take it straight there.</p>
+    <h2 id="askH" tabindex="-1" autofocus>What brings you to <em>Cure Và?</em></h2>
+    <p class="ask-say">Waterless, zero-gravity, natural nail and skin care. Point us the right way and we&rsquo;ll take it straight there.</p>
 
     <div class="ask-opts">
       <button class="ask-opt" type="button" data-go="waitlist">
         <b>I&rsquo;m here to be a guest</b>
         <span>Join the waitlist and be first to know when we open.</span>
       </button>
-      <a class="ask-opt" href="/recruit/apply" data-go="careers">
+      <a class="ask-opt" href="/recruit" data-go="careers">
         <b>I&rsquo;m here to join the team</b>
         <span>Explore open positions and come be part of the beginning.</span>
       </a>
     </div>
 
   </div>
+  <button class="ask-x" type="button" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
 </dialog>
 
 <script src={runtimeUrl} is:inline></script>
+<script src="/js/track.js" defer is:inline></script>
 <CursorGround />
 <script is:inline>
 /* ── the countdown ───────────────────────────────────────────────────── */
@@ -410,53 +520,61 @@ html.ask-open{overflow:hidden}
   function remembered() { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } }
   function remember(v) { try { sessionStorage.setItem(KEY, v); } catch (e) {} }
 
-  if (remembered() || location.hash) return;
+  /* A campaign, referral or hash arrival has already said where it is going. */
+  var q = location.search;
+  if (remembered() || location.hash || /[?&](utm_source|ref)=/.test(q)) return;
 
   /* ── OPEN AT ONCE ─────────────────────────────────────────────────
      This script sits at the end of <body>, which is the first moment
-     #ask exists — so the question is up before the hero photograph has
-     finished decoding, never mind before the preloader would have lifted.
-
-     THE PRELOADER GOES WITH IT, on this visit only. It is a curtain, and
-     a modal over a curtain is two curtains: the visitor would watch a
-     brand animation through a blurred backdrop for no reason. A second
-     page view in the same session shows no dialog and keeps the normal
-     preloader. */
+     #ask exists, so the question is up before the hero has decoded.
+     THE PRELOADER GOES WITH IT, on this visit only: a modal over a curtain
+     is two curtains. A second page view shows no dialog and keeps it. */
   var pre = document.getElementById('pre');
   if (pre && pre.parentNode) pre.parentNode.removeChild(pre);
   document.body.classList.remove('lock');
 
+  var opener = null;
   function open() {
     if (dlg.open) return;
+    opener = document.activeElement;
     dlg.showModal();
     document.documentElement.classList.add('ask-open');
+    /* The heading, not the first option: a phone shows no pre-selected-looking ring. */
+    var h = document.getElementById('askH');
+    if (h) h.focus({ preventScroll: true });
   }
 
-  /* ── THIS DIALOG IS A REQUIRED CHOICE ──────────────────────────────
-     It does not close on the backdrop and it does not close on Escape.
-     `cancel` is the event Escape fires on a <dialog>; preventing it is the
-     only supported way to refuse the dismissal, and it also covers the
-     platform's own close-request gestures. The two options are the only
-     ways out, and both of them go somewhere.
+  /* ── THE DIALOG IS DISMISSIBLE ─────────────────────────────────────
+     PO decision, 03-po-review.md §5. Escape (the native `cancel` -> close),
+     a click on the backdrop and the close button each close it, and every
+     route out stores `guest` for the session. It used to be a required
+     choice; on a phone arriving from a link that was a gate in front of the
+     only page there is. Reverting is one line: preventDefault on `cancel`
+     and drop the backdrop and close-button handlers. */
 
-     The accessibility trade this makes, stated plainly: a modal that
-     cannot be dismissed is normally wrong. It is defensible HERE because
-     it is a choice, not a wall — both options are real, both are reachable
-     by keyboard, focus starts inside the dialog, and neither answer costs
-     the visitor anything. It would not be defensible for anything the
-     visitor could reasonably want to refuse. */
-  dlg.addEventListener('cancel', function (e) { e.preventDefault(); });
-
-  /* Release the lock on the dialog's own `close` EVENT, never inside a
-     button handler — the dialog can close by routes a button never sees,
-     and the lock would leak and leave the page unscrollable. */
+  /* Release the lock and settle focus on the dialog's own `close` EVENT,
+     never inside a handler: the dialog can close by routes a handler never
+     sees. Any close we did not already file as `careers` counts as guest. */
   dlg.addEventListener('close', function () {
     document.documentElement.classList.remove('ask-open');
+    if (!remembered()) remember('guest');
+    /* back to the page: the element that had focus, else the heading */
+    var back = opener && opener !== document.body && opener.isConnected ? opener : document.querySelector('.cs-h');
+    if (back && back.focus) back.focus({ preventScroll: true });
   });
 
+  /* The backdrop is the <dialog> element itself, so a click whose target is
+     the dialog AND whose point lies outside its box is a backdrop click. */
   dlg.addEventListener('click', function (e) {
-    /* a click on the <dialog> itself is a click on the backdrop — ignored,
-       deliberately: see the note above */
+    if (e.target === dlg) {
+      var r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+        dlg.close();
+        return;
+      }
+    }
+    if (e.target.closest('[data-close]')) { dlg.close(); return; }
+
     var el = e.target.closest('[data-go]');
     if (!el) return;
     var go = el.getAttribute('data-go');
@@ -469,10 +587,24 @@ html.ask-open{overflow:hidden}
     if (go === 'waitlist') {
       var panel = document.getElementById('waitlist');
       if (!panel) return;
-      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      panel.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
       var field = panel.querySelector('input[type=email]');
-      if (field) setTimeout(function () { field.focus({ preventScroll: true }); }, 500);
+      if (field) setTimeout(function () { field.focus({ preventScroll: true }); }, calm ? 0 : 500);
     }
+  });
+
+  /* Focus stays inside while open. showModal() makes the rest of the page
+     inert, which already contains it; this loop keeps Tab and Shift+Tab
+     cycling through the dialog's own controls in every engine. */
+  dlg.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var f = dlg.querySelectorAll('a[href],button:not([disabled])');
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1], cur = document.activeElement;
+    var head = document.getElementById('askH');
+    if (e.shiftKey && (cur === first || cur === dlg || cur === head)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
   });
 
   open();

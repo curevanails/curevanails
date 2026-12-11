@@ -11,8 +11,6 @@ import {
 import {
 	Image,
 	PortableText,
-	Comments,
-	CommentForm,
 	WidgetArea,
 } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
@@ -125,7 +123,10 @@ const publishDate =
 		{
 			post.data.featured_image && (
 				<div class="article-hero" {...post.edit.featured_image}>
-					<Image image={post.data.featured_image} />
+					{/* the hero is the page's LCP: eager, and first in line.
+					    `priority` is EmDashImage's switch off loading="lazy";
+					    extra attributes pass straight through to the <img>. */}
+					<Image image={post.data.featured_image} priority fetchpriority="high" />
 				</div>
 			)
 		}
@@ -165,18 +166,9 @@ const publishDate =
 							</div>
 						)
 					}
-					{
-						publishDate && (
-							<div class="meta-block">
-								<span class="meta-label">Published</span>
-								<time class="meta-value">{publishDate}</time>
-							</div>
-						)
-					}
-					<div class="meta-block">
-						<span class="meta-label">Reading time</span>
-						<span class="meta-value">{readingTime} min</span>
-					</div>
+					{/* Date and reading time are stated once, in the meta line
+					    above the title — this column repeated both. It keeps
+					    what the header does not carry: authors and tags. */}
 					{
 						tags.length > 0 && (
 							<div class="meta-block">
@@ -234,18 +226,17 @@ const publishDate =
 				<div class="article-content">
 					<PortableText value={post.data.content} />
 				</div>
-
-				<div class="article-comments">
-					<Comments collection="posts" contentId={post.data.id} threaded />
-					<CommentForm collection="posts" contentId={post.data.id} />
-				</div>
+				{/* No comment thread: a pre-launch studio journal has nobody to
+				    moderate it, and the blog template's "No comments yet / Post
+				    Comment" form read as an unfinished page (2026-11 audit).
+				    EmDash's Comments + CommentForm come back here if wanted. */}
 			</div>
 
 			{/* Right gutter: TOC + Sidebar widgets */}
 			<aside class="article-sidebar">
 				<div class="sidebar-sticky">
 					<nav class="toc" aria-label="Table of contents">
-						<h4 class="toc-title">On this page</h4>
+						<h2 class="toc-title">On this page</h2>
 						<div class="toc-content" id="toc-content">
 							<!-- Populated by JS -->
 						</div>

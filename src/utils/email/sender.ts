@@ -5,7 +5,7 @@
  */
 
 /** Display name on every email. */
-export const FROM_NAME = "CureVà";
+export const FROM_NAME = "Cure Và";
 /**
  * The mailbox every email is sent from. Its domain must be onboarded on the
  * transport in use — `curevanails.com` is onboarded on Cloudflare Email

@@ -42,8 +42,7 @@ const filteredPosts = posts.map((post) => ({
 >
 	<section class="ct ct-wrap">
 		<header class="archive-header">
-			<span class="archive-label">Tag</span>
-			<h1 class="archive-title">{term.label}</h1>
+			<h1 class="archive-title">Tagged <em>{term.label}</em></h1>
 			<p class="archive-count">
 				{filteredPosts.length}
 				{filteredPosts.length === 1 ? "post" : "posts"}
@@ -52,10 +51,10 @@ const filteredPosts = posts.map((post) => ({
 
 		{
 			filteredPosts.length === 0 ? (
-				<p class="no-posts">No posts with this tag yet.</p>
+				<p class="no-posts">Nothing with this tag yet. <a href="/posts">Read the whole Journal</a>.</p>
 			) : (
 				<div class="posts-grid">
-					{filteredPosts.map(({ post, tags }) => (
+					{filteredPosts.map(({ post, tags }, i) => (
 						<PostCard
 							title={post.data.title}
 							excerpt={post.data.excerpt}
@@ -64,6 +63,7 @@ const filteredPosts = posts.map((post) => ({
 							date={post.data.publishedAt ?? undefined}
 							readingTime={getReadingTime(post.data.content)}
 							tags={tags.map((t) => ({ slug: t.slug, label: t.label }))}
+							priority={i === 0}
 						/>
 					))}
 				</div>

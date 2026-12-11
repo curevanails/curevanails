@@ -7,6 +7,7 @@ import {
 	POSITION_OPTIONS,
 	ensureApplicationsSchema,
 } from "../../utils/recruit-db";
+import { cleanAttr } from "../../utils/attribution";
 import { rateLimit } from "../../utils/rate-limit";
 import { sendRecruitEmails } from "../../utils/recruit-emails";
 import { TURNSTILE_FIELD, verifyTurnstile } from "../../utils/turnstile";
@@ -15,12 +16,12 @@ import { TURNSTILE_FIELD, verifyTurnstile } from "../../utils/turnstile";
 export const prerender = false;
 
 /**
- * Job-application intake for the CureVà careers site.
+ * Job-application intake for the Cure Và careers site.
  *
  * Accepts a multipart/form-data POST from /recruit/apply with the "Hiring
  * Form" field set (contact info, positions of interest, licensure status,
  * background, employment type, optional resume OR social/portfolio link, a
- * short "why CURE VÀ" answer, and a contact-consent checkbox). Stores an
+ * short "why Cure Và" answer, and a contact-consent checkbox). Stores an
  * uploaded resume in the R2 `MEDIA` bucket and writes the structured
  * application into the D1 `DB` database.
  *
@@ -172,6 +173,12 @@ export const POST: APIRoute = async ({ request }) => {
 	const contactConsent = str(form, "contact_consent") === "yes" ? 1 : 0;
 	const resume = form.get("resume");
 	const turnstileToken = str(form, TURNSTILE_FIELD);
+	// Attribution from the hidden inputs on /recruit/apply; never trusted raw.
+	const attr = (k: string) => cleanAttr(form.get(k)) || null;
+	const utmSource = attr("utm_source");
+	const utmMedium = attr("utm_medium");
+	const utmCampaign = attr("utm_campaign");
+	const referrerHost = attr("referrer_host");
 
 	// Bot check before the R2 upload and the D1 write — an unverified caller
 	// should not get to spend either. Costs nothing while unconfigured.
@@ -274,8 +281,9 @@ export const POST: APIRoute = async ({ request }) => {
 				`INSERT INTO job_applications (
 					id, created_at, first_name, last_name, email, phone,
 					positions, current_status, graduation_date, background, employment_type,
-					resume_key, resume_filename, portfolio_link, why_cureva, contact_consent
-				) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+					resume_key, resume_filename, portfolio_link, why_cureva, contact_consent,
+					utm_source, utm_medium, utm_campaign, referrer_host
+				) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			)
 			.bind(
 				id,
@@ -294,6 +302,10 @@ export const POST: APIRoute = async ({ request }) => {
 				portfolioLink || null,
 				whyCureva || null,
 				contactConsent,
+				utmSource,
+				utmMedium,
+				utmCampaign,
+				referrerHost,
 			)
 			.run();
 	} catch (err) {

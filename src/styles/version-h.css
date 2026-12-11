@@ -21,3 +21,4 @@
 @import "../../design/version-h/css/04-motion.css";
 @import "../../design/version-h/css/05-chrome.css";
 @import "../../design/version-h/css/page-variants.css";
+@import "./palette-stone.css"; /* approved by client, pending port to cureva-ui */

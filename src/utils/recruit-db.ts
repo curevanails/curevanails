@@ -163,6 +163,14 @@ export async function ensureApplicationsSchema(db: D1Database): Promise<void> {
 			.prepare("ALTER TABLE job_applications ADD COLUMN ack_last_attempt_at TEXT")
 			.run();
 	}
+	// Attribution (B12): where the applicant came from. All nullable.
+	for (const col of ["utm_source", "utm_medium", "utm_campaign", "referrer_host"]) {
+		if (!columns.has(col)) {
+			await db
+				.prepare(`ALTER TABLE job_applications ADD COLUMN ${col} TEXT`)
+				.run();
+		}
+	}
 }
 
 /**

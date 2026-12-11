@@ -47,6 +47,65 @@ CREATE TABLE IF NOT EXISTS waitlist (
   ack_last_attempt_at TEXT
 )`;
 
+/** Columns added in schema v2 (attribution, referral, profile). */
+const V2_COLUMNS: ReadonlyArray<readonly [string, string]> = [
+	["ref_code", "TEXT"],
+	["referred_by", "TEXT"],
+	["utm_source", "TEXT"],
+	["utm_medium", "TEXT"],
+	["utm_campaign", "TEXT"],
+	["utm_content", "TEXT"],
+	["referrer_host", "TEXT"],
+	["landing_path", "TEXT"],
+	["first_name", "TEXT"],
+	["interests", "TEXT"],
+	["postcode", "TEXT"],
+	["profile_token", "TEXT"],
+	["profile_token_expires_at", "TEXT"],
+	["profile_completed_at", "TEXT"],
+];
+
+/** What a subscriber can say they are interested in (stored as a JSON array of keys). */
+export const INTERESTS = [
+	{ key: "nails", label: "Nails" },
+	{ key: "skin", label: "Skin" },
+	{ key: "lashes", label: "Lashes" },
+	{ key: "membership", label: "Membership" },
+	{ key: "expecting", label: "Expecting" },
+	{ key: "gifting", label: "Gifting" },
+] as const;
+
+export type InterestKey = (typeof INTERESTS)[number]["key"];
+
+/** No 0/O, 1/I/L look-alikes. */
+const REF_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+/** A new referral code: 8 characters, no look-alikes. */
+export function newRefCode(): string {
+	const limit = 256 - (256 % REF_ALPHABET.length);
+	let out = "";
+	while (out.length < 8) {
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		for (const b of bytes) {
+			if (b < limit && out.length < 8) out += REF_ALPHABET[b % REF_ALPHABET.length];
+		}
+	}
+	return out;
+}
+
+/** How many subscribers joined through this member's code. */
+export async function countReferrals(db: D1Database, refCode: string): Promise<number> {
+	if (!refCode) return 0;
+	const row = await db
+		.prepare("SELECT COUNT(*) AS n FROM waitlist WHERE referred_by = ?")
+		.bind(refCode)
+		.first<{ n: number }>();
+	return row?.n ?? 0;
+}
+
+const CREATE_REF_INDEX = `
+CREATE UNIQUE INDEX IF NOT EXISTS idx_waitlist_ref_code ON waitlist (ref_code)`;
+
 const CREATE_EMAIL_INDEX = `
 CREATE UNIQUE INDEX IF NOT EXISTS idx_waitlist_email ON waitlist (email_norm)`;
 
@@ -91,6 +150,17 @@ export async function ensureWaitlistSchema(db: D1Database): Promise<void> {
 		await db.prepare("ALTER TABLE waitlist ADD COLUMN ack_last_attempt_at TEXT").run();
 	}
 
+	for (const [name, type] of V2_COLUMNS) {
+		if (!columns.has(name)) {
+			try {
+				await db.prepare(`ALTER TABLE waitlist ADD COLUMN ${name} ${type}`).run();
+			} catch (err) {
+				// A concurrent first call may have added it already.
+				if (!/duplicate column/i.test(String(err))) throw err;
+			}
+		}
+	}
+
 	await db.prepare(CREATE_EMAIL_INDEX).run();
 
 	// Back-fill unsubscribe tokens for any rows created before the column existed.
@@ -103,6 +173,26 @@ export async function ensureWaitlistSchema(db: D1Database): Promise<void> {
 			.bind(newUnsubscribeToken(), row.id)
 			.run();
 	}
+
+	// Back-fill referral codes, then enforce uniqueness. Backfill first so the
+	// index never sees duplicate NULL-turned-values; a collision is retried.
+	const noRef = await db
+		.prepare("SELECT id FROM waitlist WHERE ref_code IS NULL OR ref_code = ''")
+		.all<{ id: string }>();
+	for (const row of noRef.results ?? []) {
+		for (let attempt = 0; attempt < 5; attempt++) {
+			try {
+				await db
+					.prepare("UPDATE waitlist SET ref_code = ? WHERE id = ?")
+					.bind(newRefCode(), row.id)
+					.run();
+				break;
+			} catch (err) {
+				if (attempt === 4 || !/unique/i.test(String(err))) throw err;
+			}
+		}
+	}
+	await db.prepare(CREATE_REF_INDEX).run();
 }
 
 /**
@@ -129,6 +219,8 @@ export interface UnwelcomedSubscriber {
 	created_at: string;
 	email: string;
 	unsubscribe_token: string | null;
+	ref_code: string | null;
+	first_name: string | null;
 }
 
 /**
@@ -157,7 +249,7 @@ export async function listUnwelcomedSubscribers(
 	await ensureWaitlistSchema(db);
 	const res = await db
 		.prepare(
-			`SELECT id, created_at, email, unsubscribe_token
+			`SELECT id, created_at, email, unsubscribe_token, ref_code, first_name
 			   FROM waitlist
 			  WHERE ack_email_sent_at IS NULL
 			    AND email IS NOT NULL AND TRIM(email) <> ''

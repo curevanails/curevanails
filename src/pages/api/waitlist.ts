@@ -1,7 +1,12 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
+import { nanoid } from "nanoid";
+import { ENABLED } from "../../data/flags";
+import { readAttribution, type Attribution } from "../../utils/attribution";
+import { isDisposableEmail } from "../../utils/disposable-domains";
 import {
 	ensureWaitlistSchema,
+	newRefCode,
 	newUnsubscribeToken,
 	normalizeEmail,
 	normalizePhone,
@@ -30,11 +35,14 @@ export const prerender = false;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE_ALLOWED_RE = /^[\d\s()+.\-]+$/;
 const MAX_SOURCE_LEN = 60;
+const TOKEN_TTL_SEC = 1800;
+/** Credited referrals per code per rolling day. Past it the signup still succeeds, uncredited. */
+const REFERRAL_DAILY_CAP = 20;
 
 function json(body: unknown, status = 200) {
 	return new Response(JSON.stringify(body), {
 		status,
-		headers: { "content-type": "application/json" },
+		headers: { "content-type": "application/json", "cache-control": "private, no-store" },
 	});
 }
 
@@ -42,15 +50,24 @@ function digitsOnly(s: string): string {
 	return s.replace(/\D/g, "");
 }
 
+type AttrSourceLike = Record<string, unknown> | FormData;
+
 /** Read `email`, `phone`, `source` from a JSON body or a form POST. */
 async function readFields(
 	request: Request,
-): Promise<{ email: string; phone: string; source: string; token: string }> {
+): Promise<{
+	email: string;
+	phone: string;
+	source: string;
+	token: string;
+	attr: Attribution;
+}> {
 	const contentType = request.headers.get("content-type") ?? "";
 	let email = "";
 	let phone = "";
 	let source = "";
 	let token = "";
+	let params: AttrSourceLike;
 
 	if (contentType.includes("application/json")) {
 		const body = (await request.json().catch(() => ({}))) as Record<
@@ -61,6 +78,7 @@ async function readFields(
 		phone = typeof body.phone === "string" ? body.phone : "";
 		source = typeof body.source === "string" ? body.source : "";
 		token = typeof body[TURNSTILE_FIELD] === "string" ? body[TURNSTILE_FIELD] : "";
+		params = body;
 	} else {
 		const form = await request.formData();
 		const get = (k: string) => {
@@ -71,18 +89,79 @@ async function readFields(
 		phone = get("phone");
 		source = get("source");
 		token = get(TURNSTILE_FIELD);
+		params = form;
 	}
+
+	const here = new URL(request.url);
+	const attr = readAttribution({
+		params,
+		referrer: request.headers.get("referer"),
+		ownHost: here.host,
+	});
 
 	return {
 		email: email.trim(),
 		phone: phone.trim(),
 		source: source.trim(),
 		token: token.trim(),
+		attr,
 	};
+}
+
+/**
+ * A plain form post (scripting off — WaitlistForm's no-JS path) gets a 303
+ * back to the page it came from with `?waitlist=ok|already|error|check#waitlist`,
+ * which WaitlistForm renders as its result. JSON callers get JSON as before.
+ * The redirect only ever targets this site's own origin: a foreign or
+ * missing Referer falls back to /coming-soon, so this is not an open
+ * redirect.
+ */
+function backTo(
+	request: Request,
+	state: "ok" | "already" | "error" | "check",
+	profileToken?: string,
+) {
+	const here = new URL(request.url);
+	let to: URL;
+	try {
+		to = new URL(request.headers.get("referer") ?? "/coming-soon", here);
+	} catch {
+		to = new URL("/coming-soon", here);
+	}
+	if (to.origin !== here.origin) to = new URL("/coming-soon", here);
+	to.searchParams.set("waitlist", state);
+	to.hash = "waitlist";
+	const headers = new Headers({
+		location: to.toString(),
+		"cache-control": "private, no-store",
+	});
+	// The profile token travels in a cookie, never in the URL.
+	if (profileToken) {
+		headers.append(
+			"set-cookie",
+			`cv_wl=${profileToken}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${TOKEN_TTL_SEC}`,
+		);
+	}
+	return new Response(null, { status: 303, headers });
 }
 
 export const POST: APIRoute = async ({ request }) => {
 	const db = env.DB as D1Database;
+	const isForm = !(request.headers.get("content-type") ?? "").includes("application/json");
+	if (isForm) {
+		const res = await handle(request, db);
+		const body = (await res.clone().json().catch(() => ({}))) as {
+			check?: boolean;
+			alreadyJoined?: boolean;
+			profileToken?: string;
+		};
+		if (res.status >= 400) return backTo(request, body.check ? "check" : "error");
+		return backTo(request, body.alreadyJoined ? "already" : "ok", body.profileToken);
+	}
+	return handle(request, db);
+};
+
+async function handle(request: Request, db: D1Database): Promise<Response> {
 
 	// Rate-limit the public form by client IP (5 signups / 10 min / IP).
 	const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
@@ -99,21 +178,23 @@ export const POST: APIRoute = async ({ request }) => {
 	let phone: string;
 	let source: string;
 	let token: string;
+	let attr: Attribution;
 	try {
-		({ email, phone, source, token } = await readFields(request));
+		({ email, phone, source, token, attr } = await readFields(request));
 	} catch {
 		return json({ ok: false, error: "Could not read the submission." }, 400);
 	}
 
 	// Bot check before any write. Costs nothing while unconfigured.
 	const human = await verifyTurnstile(token, ip);
-	if (!human.ok) return json({ ok: false, error: human.error }, 400);
+	if (!human.ok) return json({ ok: false, error: human.error, check: true }, 400);
 
 	// --- Validate (same rules as the recruit form) ---
 	const errors: Record<string, string> = {};
 
 	if (!email) errors.email = "Email address is required.";
 	else if (!EMAIL_RE.test(email)) errors.email = "Enter a valid email address.";
+	else if (isDisposableEmail(email)) errors.email = "Please use a personal email address.";
 
 	// Phone is optional; validate only when provided.
 	if (phone) {
@@ -135,6 +216,8 @@ export const POST: APIRoute = async ({ request }) => {
 	// after it — so a slow SES call can't delay the D1 write.
 	let welcome: { id: string; unsubscribeToken: string } | null = null;
 	let alreadyJoined = false;
+	let refCode: string | null = null;
+	let profileToken: string | null = null;
 
 	// --- Persist to D1 (idempotent on email) ---
 	try {
@@ -183,23 +266,68 @@ export const POST: APIRoute = async ({ request }) => {
 		} else {
 			const id = crypto.randomUUID();
 			const unsubscribeToken = newUnsubscribeToken();
+			const now = new Date();
+			profileToken = nanoid(32);
+			const tokenExpires = new Date(now.getTime() + TOKEN_TTL_SEC * 1000).toISOString();
 
-			await db
-				.prepare(
-					`INSERT INTO waitlist (id, created_at, email, phone, email_norm, phone_norm, source, unsubscribe_token)
-					 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				)
-				.bind(
-					id,
-					new Date().toISOString(),
-					email,
-					phone,
-					emailNorm,
-					phoneNorm,
-					cleanSource,
-					unsubscribeToken,
-				)
-				.run();
+			// Referral: only a code that belongs to another member counts, and a
+			// code past its daily cap is ignored. Unknown codes are ignored silently.
+			let referredBy: string | null = null;
+			if (attr.ref) {
+				const code = attr.ref.toUpperCase();
+				const owner = await db
+					.prepare("SELECT ref_code, email_norm FROM waitlist WHERE ref_code = ?")
+					.bind(code)
+					.first<{ ref_code: string; email_norm: string }>();
+				if (owner && owner.email_norm !== emailNorm) {
+					const since = new Date(now.getTime() - 86_400_000).toISOString();
+					const credited = await db
+						.prepare(
+							"SELECT COUNT(*) AS n FROM waitlist WHERE referred_by = ? AND created_at >= ?",
+						)
+						.bind(owner.ref_code, since)
+						.first<{ n: number }>();
+					if ((credited?.n ?? 0) < REFERRAL_DAILY_CAP) referredBy = owner.ref_code;
+				}
+			}
+
+			const insertSql = `INSERT INTO waitlist (id, created_at, email, phone, email_norm, phone_norm, source, unsubscribe_token,
+				 ref_code, referred_by, utm_source, utm_medium, utm_campaign, utm_content, referrer_host, landing_path,
+				 profile_token, profile_token_expires_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+			for (let attempt = 0; ; attempt++) {
+				refCode = newRefCode();
+				try {
+					await db
+						.prepare(insertSql)
+						.bind(
+							id,
+							now.toISOString(),
+							email,
+							phone,
+							emailNorm,
+							phoneNorm,
+							cleanSource,
+							unsubscribeToken,
+							refCode,
+							referredBy,
+							attr.utm_source,
+							attr.utm_medium,
+							attr.utm_campaign,
+							attr.utm_content,
+							attr.referrer_host,
+							attr.landing_path,
+							profileToken,
+							tokenExpires,
+						)
+						.run();
+					break;
+				} catch (err) {
+					// A ref_code collision is retried; any other failure (including a
+					// duplicate email from a race) falls through to the outer handler.
+					if (attempt >= 4 || !/ref_code/i.test(String(err))) throw err;
+				}
+			}
 
 			welcome = { id, unsubscribeToken };
 		}
@@ -222,5 +350,11 @@ export const POST: APIRoute = async ({ request }) => {
 		}
 	}
 
-	return json({ ok: true, alreadyJoined });
-};
+	if (alreadyJoined) return json({ ok: true, alreadyJoined: true });
+	if (!refCode || !profileToken) return json({ ok: true, alreadyJoined: false });
+
+	const out: Record<string, unknown> = { ok: true, alreadyJoined: false };
+	if (ENABLED.referral) out.refUrl = `${new URL(request.url).origin}/r/${refCode}`;
+	if (ENABLED.profileStep) out.profileToken = profileToken;
+	return json(out);
+}

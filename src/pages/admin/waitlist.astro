@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { TZ } from "../../utils/email-format";
 import { dateKey } from "../../utils/recruit-format";
 import {
+	INTERESTS,
 	WAITLIST_STATUSES,
 	WAITLIST_STATUS_LABELS,
 	type WaitlistStatus,
@@ -26,6 +27,32 @@ interface WaitlistRow {
 	notes: string | null;
 	/** ISO timestamp of the welcome email; NULL = never sent. */
 	ack_email_sent_at: string | null;
+	ref_code: string | null;
+	referred_by: string | null;
+	utm_source: string | null;
+	referrer_host: string | null;
+	first_name: string | null;
+	interests: string | null;
+	postcode: string | null;
+	email_status: string | null;
+}
+
+/** `utm_source`, else the referrer host, else "direct". */
+function channelOf(e: { utm_source: string | null; referrer_host: string | null }): string {
+	return e.utm_source?.trim() || e.referrer_host?.trim() || "direct";
+}
+const INTEREST_LABEL: Record<string, string> = Object.fromEntries(
+	INTERESTS.map((i) => [i.key, i.label]),
+);
+/** The stored JSON array, reduced to known interest keys. */
+function interestsOf(raw: string | null): string[] {
+	if (!raw) return [];
+	try {
+		const v = JSON.parse(raw);
+		return Array.isArray(v) ? v.filter((k): k is string => typeof k === "string" && k in INTEREST_LABEL) : [];
+	} catch {
+		return [];
+	}
 }
 
 // Tailwind classes per status (Play CDN ships the full default palette).
@@ -57,6 +84,7 @@ function statusOf(s: string | null): WaitlistStatus {
 
 const db = env.DB as D1Database;
 let entries: WaitlistRow[] = [];
+let referralCounts = new Map<string, number>();
 let loadError: string | null = null;
 
 try {
@@ -65,6 +93,13 @@ try {
 		.prepare("SELECT * FROM waitlist ORDER BY datetime(created_at) DESC")
 		.all<WaitlistRow>();
 	entries = result.results ?? [];
+	// One grouped query for every member's count (no N+1).
+	const grouped = await db
+		.prepare(
+			"SELECT referred_by, COUNT(*) AS n FROM waitlist WHERE referred_by IS NOT NULL AND referred_by <> '' GROUP BY referred_by",
+		)
+		.all<{ referred_by: string; n: number }>();
+	referralCounts = new Map((grouped.results ?? []).map((r) => [r.referred_by, r.n]));
 } catch (err) {
 	loadError = err instanceof Error ? err.message : String(err);
 	console.error("admin: failed to load waitlist", err);
@@ -76,6 +111,10 @@ const counts = {
 	invited: entries.filter((e) => statusOf(e.status) === "invited").length,
 	redeemed: entries.filter((e) => statusOf(e.status) === "redeemed").length,
 };
+
+const refsOf = (e: WaitlistRow) => (e.ref_code ? (referralCounts.get(e.ref_code) ?? 0) : 0);
+const sources = [...new Set(entries.map((e) => e.source).filter(Boolean))].sort();
+const channels = [...new Set(entries.map(channelOf))].sort();
 
 const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon: string; tint: string; count: number }[] = [
 	{ key: "", label: "All signups", ring: "data-[active=true]:ring-brand-400", dot: "bg-brand-500", icon: "groups", tint: "bg-brand-50 text-brand-500", count: counts.all },
@@ -91,7 +130,7 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1.0" name="viewport" />
 		<meta name="robots" content="noindex, nofollow" />
-		<title>Waitlist · CureVà Admin</title>
+		<title>Waitlist · Cure Và Admin</title>
 		<script is:inline src="https://cdn.tailwindcss.com?plugins=forms"></script>
 		<link
 			href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap"
@@ -107,9 +146,9 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 				vertical-align: middle;
 			}
 			.row-hidden { display: none !important; }
-			body { background: #f9fafb; }
-			.detail-row > td { background: #f9fafb; }
-			tbody.wl-group:hover .wl-main > td { background: #f9fafb; }
+			body { background: #F5F1E8; }
+			.detail-row > td { background: #F5F1E8; }
+			tbody.wl-group:hover .wl-main > td { background: #F5F1E8; }
 			.chev { transition: transform .18s ease; }
 			tbody.open .chev { transform: rotate(180deg); }
 			/* Sidebar mobile drawer */
@@ -125,18 +164,17 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 					extend: {
 						colors: {
 							brand: {
-								25: "#f2f7ff",
-								50: "#ecf3ff",
-								100: "#dde9ff",
-								200: "#c2d6ff",
-								300: "#9cb9ff",
-								400: "#7592ff",
-								500: "#465fff",
-								600: "#3641f5",
-								700: "#2a31d8",
-								800: "#252dae",
-								900: "#262e89",
-								950: "#161950",
+								// TRIAL palette "Stone" — olive in place of TailAdmin's blue
+								25: "#F6F7F3", 50: "#EEF0E9", 100: "#DFE3D6", 200: "#C6CDB9",
+								300: "#A6B096", 400: "#8C977B", 500: "#6B7560", 600: "#555E4B",
+								700: "#454D3D", 800: "#383F32", 900: "#2E3429", 950: "#1B1F18",
+							},
+							// warm stone in place of the cool blue-grey (white on brand-500 4.8:1,
+							// gray-500 4.9:1 on the #F5F1E8 page, gray-400 4.7:1 on white)
+							gray: {
+								25: "#FBF9F5", 50: "#F5F1E8", 100: "#EDE7DB", 200: "#E3DACA",
+								300: "#CFC4B1", 400: "#7A7368", 500: "#6E6860", 600: "#58564F",
+								700: "#45433F", 800: "#2D2D2D", 900: "#232323", 950: "#1A1A1A",
 							},
 						},
 						fontFamily: { sans: ["Outfit", "sans-serif"] },
@@ -216,9 +254,32 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 								<div class="flex flex-wrap items-center gap-3">
 									<div class="relative grow min-w-[220px]">
 										<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xl">search</span>
-										<input id="f-search" type="search" placeholder="Search email, phone, source…" oninput="applyFilters()"
+										<input id="f-search" type="search" placeholder="Search email, name, postcode, source…" oninput="applyFilters()"
 											class="w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 py-2.5 text-sm shadow-theme-xs focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 transition" />
 									</div>
+									<select id="f-source" onchange="applyFilters()" aria-label="Filter by source"
+										class="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm shadow-theme-xs focus:border-brand-300 focus:outline-none">
+										<option value="">All sources</option>
+										{sources.map((s) => <option value={s.toLowerCase()}>{s}</option>)}
+									</select>
+									<select id="f-channel" onchange="applyFilters()" aria-label="Filter by channel"
+										class="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm shadow-theme-xs focus:border-brand-300 focus:outline-none">
+										<option value="">All channels</option>
+										{channels.map((c) => <option value={c.toLowerCase()}>{c}</option>)}
+									</select>
+									<select id="f-interest" onchange="applyFilters()" aria-label="Filter by interest"
+										class="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm shadow-theme-xs focus:border-brand-300 focus:outline-none">
+										<option value="">All interests</option>
+										{INTERESTS.map((i) => <option value={i.key}>{i.label}</option>)}
+									</select>
+									<label class="inline-flex items-center gap-2 text-sm text-gray-600">
+										<input id="f-refs" type="checkbox" onchange="applyFilters()" class="rounded border-gray-300 text-brand-500 focus:ring-brand-500/20" />
+										Has referrals
+									</label>
+									<a href="waitlist.csv" download id="csv-link"
+										class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-medium text-gray-600 shadow-theme-xs transition hover:bg-gray-50 hover:text-gray-900">
+										<span class="material-symbols-outlined text-base">download</span>Export CSV
+									</a>
 									<button type="button" onclick="resetFilters()"
 										class="rounded-lg px-3 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-900 transition">
 										Reset
@@ -234,33 +295,49 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 								<table class="w-full text-sm" id="wl-table">
 									<thead>
 										<tr class="text-left text-[11px] uppercase tracking-wider text-gray-400 border-b border-gray-100 bg-gray-50">
-											<th class="font-medium px-5 py-3.5">Contact</th>
-											<th class="font-medium px-5 py-3.5">Source</th>
 											<th class="font-medium px-5 py-3.5 whitespace-nowrap">Joined</th>
+											<th class="font-medium px-5 py-3.5">Email</th>
+											<th class="font-medium px-5 py-3.5 whitespace-nowrap">First name</th>
+											<th class="font-medium px-5 py-3.5">Interests</th>
+											<th class="font-medium px-5 py-3.5">Postcode</th>
+											<th class="font-medium px-5 py-3.5">Source</th>
+											<th class="font-medium px-5 py-3.5">Channel</th>
+											<th class="font-medium px-5 py-3.5 whitespace-nowrap">Referred by</th>
+											<th class="font-medium px-5 py-3.5">Referrals</th>
+											<th class="font-medium px-5 py-3.5 whitespace-nowrap">Email status</th>
 											<th class="font-medium px-5 py-3.5">Status</th>
 											<th class="font-medium px-5 py-3.5 w-10"></th>
 										</tr>
 									</thead>
 									{entries.map((e) => {
 										const st = statusOf(e.status);
-										const searchBlob = `${e.email} ${e.phone} ${e.source}`.toLowerCase();
+										const ints = interestsOf(e.interests);
+										const channel = channelOf(e);
+										const refs = refsOf(e);
+										const searchBlob = `${e.email} ${e.phone} ${e.first_name ?? ""} ${e.postcode ?? ""} ${e.source} ${channel}`.toLowerCase();
 										return (
 											<tbody
 												class="wl-group border-b border-gray-100 last:border-0"
 												data-search={searchBlob}
+												data-source={(e.source ?? "").toLowerCase()}
+												data-channel={channel.toLowerCase()}
+												data-interests={ints.join(" ")}
+												data-refs={String(refs)}
 												data-status={st}
 												data-date={dateKey(e.created_at)}
 											>
 												<tr class="wl-main cursor-pointer" onclick="toggleDetail(this)">
+													<td class="px-5 py-3.5 align-middle whitespace-nowrap">
+														<div class="text-gray-700">{fmtDate(e.created_at)}</div>
+														<div class="text-xs text-gray-400">{fmtTime(e.created_at)}</div>
+													</td>
 													<td class="px-5 py-3.5 align-middle whitespace-nowrap">
 														<a class="font-semibold text-gray-800 hover:text-brand-500 inline-flex items-center gap-1.5" href={`mailto:${e.email}`} onclick="event.stopPropagation()">
 															<span class="material-symbols-outlined text-base text-gray-400">mail</span>{e.email}
 														</a>
 														{e.phone ? (
 															<a class="block text-xs text-gray-500 hover:text-brand-500 mt-0.5" href={`tel:${e.phone.replace(/[^+\d]/g, "")}`} onclick="event.stopPropagation()">{e.phone}</a>
-														) : (
-															<span class="block text-xs text-gray-400 mt-0.5">No phone</span>
-														)}
+														) : null}
 														{e.ack_email_sent_at ? (
 															<span class="mt-1 inline-flex items-center gap-1 rounded-md bg-emerald-50 text-emerald-700 px-1.5 py-0.5 text-[11px]" title={`Welcome email sent ${fmtDate(e.ack_email_sent_at)} ${fmtTime(e.ack_email_sent_at)}`}>
 																<span class="material-symbols-outlined text-[13px]">mark_email_read</span>Welcome sent
@@ -271,13 +348,22 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 															</span>
 														)}
 													</td>
+													<td class="px-5 py-3.5 align-middle whitespace-nowrap text-gray-700">{e.first_name || <span class="text-gray-400">—</span>}</td>
+													<td class="px-5 py-3.5 align-middle">
+														{ints.length ? (
+															<div class="flex flex-wrap gap-1">
+																{ints.map((k) => <span class="rounded-md bg-brand-50 text-brand-700 px-1.5 py-0.5 text-[11px]">{INTEREST_LABEL[k]}</span>)}
+															</div>
+														) : <span class="text-gray-400">—</span>}
+													</td>
+													<td class="px-5 py-3.5 align-middle whitespace-nowrap text-gray-700">{e.postcode || <span class="text-gray-400">—</span>}</td>
 													<td class="px-5 py-3.5 align-middle">
 														<span class="rounded-md bg-gray-100 text-gray-600 px-2 py-0.5 text-xs">{e.source || "—"}</span>
 													</td>
-													<td class="px-5 py-3.5 align-middle whitespace-nowrap">
-														<div class="text-gray-700">{fmtDate(e.created_at)}</div>
-														<div class="text-xs text-gray-400">{fmtTime(e.created_at)}</div>
-													</td>
+													<td class="px-5 py-3.5 align-middle whitespace-nowrap text-gray-700">{channel}</td>
+													<td class="px-5 py-3.5 align-middle whitespace-nowrap font-mono text-[13px] text-gray-700">{e.referred_by || <span class="text-gray-400 font-sans">—</span>}</td>
+													<td class="px-5 py-3.5 align-middle text-gray-700">{refs}</td>
+													<td class="px-5 py-3.5 align-middle whitespace-nowrap text-gray-700">{e.email_status || "active"}</td>
 													<td class="px-5 py-3.5 align-middle" onclick="event.stopPropagation()">
 														<select
 															data-id={e.id}
@@ -296,7 +382,7 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 
 												{/* ---- Expandable detail ---- */}
 												<tr class="detail-row hidden">
-													<td colspan="5" class="px-5 pb-5 pt-1">
+													<td colspan="12" class="px-5 pb-5 pt-1">
 														<div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-4">
 															<div>
 																<div class="text-[11px] uppercase tracking-wider text-gray-400">Discount code</div>
@@ -362,6 +448,14 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 					let ok = true;
 					if (search && !d.search.includes(search)) ok = false;
 					if (ok && activeStatus && d.status !== activeStatus) ok = false;
+					const src = val("f-source");
+					if (ok && src && d.source !== src) ok = false;
+					const ch = val("f-channel");
+					if (ok && ch && d.channel !== ch) ok = false;
+					const it = val("f-interest");
+					if (ok && it && !d.interests.split(" ").includes(it)) ok = false;
+					const refsOnly = document.getElementById("f-refs");
+					if (ok && refsOnly && refsOnly.checked && Number(d.refs) < 1) ok = false;
 					g.classList.toggle("row-hidden", !ok);
 					if (ok) shown++;
 				});
@@ -411,6 +505,12 @@ const STAT_CARDS: { key: string; label: string; ring: string; dot: string; icon:
 			function resetFilters() {
 				const s = document.getElementById("f-search");
 				if (s) s.value = "";
+				["f-source", "f-channel", "f-interest"].forEach((id) => {
+					const el = document.getElementById(id);
+					if (el) el.value = "";
+				});
+				const r = document.getElementById("f-refs");
+				if (r) r.checked = false;
 				const firstCard = document.querySelector('.stat-card[data-status=""]');
 				setStatusFilter("", firstCard);
 			}

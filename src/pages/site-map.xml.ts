@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { getEmDashCollection } from "emdash";
+import { ENABLED } from "../data/flags";
 
 /**
  * The sitemap.
@@ -8,11 +9,9 @@ import { getEmDashCollection } from "emdash";
  * <sitemapindex> — it lists no URLs at all, so nothing on this site was
  * being offered to a crawler. This route replaces it with the real thing.
  *
- * ⚠ THIS ROUTE COLLIDES with EmDash's own injected /sitemap.xml, and Astro
- * warns that a collision "will result in a hard error in following
- * versions". Ours wins today, which is what we want — theirs is empty — but
- * an Astro upgrade may turn this into a build failure. If it does, the fix
- * is to serve this from a different path and point robots.txt at it.
+ * This route lives at /site-map.xml so it cannot collide with EmDash's
+ * injected /sitemap.xml; src/middleware.ts rewrites /sitemap.xml here on every
+ * Worker, before EmDash routing.
  *
  * Only canonical, indexable URLs belong here. A sitemap that lists a page
  * which canonicals elsewhere, or one that is noindex, sends a crawler two
@@ -25,11 +24,13 @@ export const prerender = false;
 const ORIGIN = "https://curevanails.com";
 
 /** Static routes, with a hint of how often each actually changes. */
-const STATIC: Array<{ path: string; changefreq: string; priority: string }> = [
+const STATIC: Array<{ path: string; changefreq: string; priority: string; journal?: boolean }> = [
 	{ path: "/coming-soon", changefreq: "weekly", priority: "1.0" },
+	{ path: "/privacy", changefreq: "yearly", priority: "0.3" },
+	{ path: "/terms", changefreq: "yearly", priority: "0.3" },
 	{ path: "/recruit", changefreq: "weekly", priority: "0.9" },
 	{ path: "/recruit/apply", changefreq: "monthly", priority: "0.8" },
-	{ path: "/posts", changefreq: "weekly", priority: "0.6" },
+	{ path: "/posts", changefreq: "weekly", priority: "0.6", journal: true },
 	{ path: "/search", changefreq: "yearly", priority: "0.2" },
 ];
 
@@ -67,11 +68,19 @@ function day(value: unknown): string | null {
 }
 
 export const GET: APIRoute = async () => {
-	const entries: string[] = STATIC.map((s) => url(s.path, null, s.changefreq, s.priority));
+	// With HOME_MODE=home the site root is the landing page: list "/" and drop
+	// the holding page. With FEATURE_JOURNAL off the Journal is not offered.
+	const home = ENABLED.homeAsRoot;
+	const journal = ENABLED.journal;
+	const rows = STATIC.filter((s) => !(s.journal && !journal)).filter(
+		(s) => !(home && s.path === "/coming-soon"),
+	);
+	const entries: string[] = rows.map((s) => url(s.path, null, s.changefreq, s.priority));
+	if (home) entries.unshift(url("/", null, "weekly", "1.0"));
 
 	// Content from the CMS. If a collection is empty or unavailable the
 	// sitemap is still valid — a partial sitemap beats a 500.
-	try {
+	if (journal) try {
 		const { entries: posts } = await getEmDashCollection("posts");
 		for (const post of posts) {
 			entries.push(

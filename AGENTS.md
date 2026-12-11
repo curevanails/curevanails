@@ -39,8 +39,8 @@ After a change, verify end-to-end before committing:
 
 1. `pnpm build` succeeds (the Cloudflare adapter compiles the Worker).
 2. `pnpm typecheck` passes.
-3. `/` 302s to `/coming-soon`, which renders the version-H holding page with the countdown, the waiting-list form and the first-visit dialog. **Run `pnpm test:e2e`** — `e2e/design.spec.ts` is the display gate (runs in Chromium AND WebKit: template leaks, cursor contrast on both grounds, the accordion at four widths, the month picker, the theme's raised/recessed pair, and every page with JavaScript off).
-4. No page offers booking. The studio opens Spring 2027 (`src/data/opening.ts`), so every call to action leads to the waitlist. When booking opens, restore the Mangomint widget on `/early-access` — it is one commit back in the history.
+3. `/` 302s to `/coming-soon` (query string kept; with `HOME_MODE=home` it serves the homepage instead), which renders the version-H holding page with the countdown, the waiting-list form and the first-visit dialog. **Run `pnpm test:e2e`** — `e2e/design.spec.ts` is the display gate (runs in Chromium AND WebKit: template leaks, cursor contrast on both grounds, the accordion at four widths, the month picker, the theme's raised/recessed pair, and every page with JavaScript off).
+4. No page offers booking. The studio opens Spring 2027 (`src/data/opening.ts`), so every call to action leads to the waitlist. **`e2e/truth.spec.ts` now enforces this** (no booking link or button, no `ReserveAction`, no `mangomint`), along with banned phrases and the allowed-request list; `e2e/a11y.spec.ts` covers keyboard, reduced motion and structure (see [`docs/TESTING.md`](docs/TESTING.md)). When booking opens, restore the Mangomint widget on the homepage (`/preview-index`); find the old embed with `git log -S Mangomint -- src/pages/early-access.astro`.
 5. Blog routes respond: `/posts`, a single post, `/search`, `/rss.xml`.
 6. `/_emdash/admin` 302s to `/_emdash/admin/setup`, which returns **404**: the CMS first-run setup is closed by `src/middleware.ts` until `EMDASH_SETUP_OPEN="true"` is set (see `wrangler.jsonc`). `/_emdash/api/media/file/recruit/…` is 404 too — résumés are reachable only through `/admin/file`.
 7. If you touched recruit/admin: `/recruit` renders the form; `/admin` redirects to `/admin/login` when signed out; logging in shows the dashboard. (See [`docs/ADMIN.md`](docs/ADMIN.md).) Run `pnpm test:e2e` — the Playwright suite in `e2e/` covers the apply form and the admin dashboard end-to-end (see [`docs/TESTING.md`](docs/TESTING.md)).
@@ -55,7 +55,11 @@ After a change, verify end-to-end before committing:
 | `emdash-env.d.ts`        | Generated types for collections (auto-regenerated on dev server start)             |
 | `src/layouts/Base.astro` | Content-page layout: version-H chrome + EmDash wiring (menus, search, contributions) |
 | `src/pages/`             | Astro pages -- all server-rendered                                                 |
-| `src/pages/index.astro`  | 302s to `/coming-soon`. The site root is the holding page, not a landing page      |
+| `src/pages/index.astro`  | 302s to `/coming-soon` (query kept). With `HOME_MODE=home` it serves `home.astro` at `/` instead |
+| `src/data/studio.ts`     | `STUDIO` facts (address, hours, socials; `null` renders nothing) and `CLAIMS`, switches for copy the client has not confirmed (default true; see `docs/content-review.md`) |
+| `src/data/flags.ts`      | `ENABLED`: `FEATURE_REFERRAL`, `FEATURE_PROFILE_STEP`, `FEATURE_JOURNAL`, `HOME_MODE=home`, read from Worker vars. Separate from `studio.ts` because it imports `cloudflare:workers` |
+| `src/data/offer.ts`, `faq.ts`, `products.ts`, `menu.ts` | The waitlist offer (`OFFER`), FAQ, product lists and the menu/membership, all read by the pages |
+| `scripts/*.sql`          | Owner-run remote SQL: `waitlist-v2`, `analytics`, `email-templates-r1`, `cms-cleanup`. Never run by the app or by an agent |
 | `design/version-h/`      | **The design system** — the whole public site runs on it (see "Design system")     |
 | `src/styles/version-h.css` | The six system layers, in load order. The only stylesheet a page imports         |
 | `src/styles/version-h-content.css` | This repo's editorial layer — articles, post lists, search, archives     |
@@ -85,7 +89,7 @@ Project docs in `docs/` (index: [`docs/README.md`](docs/README.md)):
 - [`docs/RECRUIT.md`](docs/RECRUIT.md) — the `/recruit/apply` Hiring Form field contract (fields, validation, D1 columns, R2 layout, the multi-Worker topology). Update it whenever the form changes.
 - [`docs/mail/`](docs/mail/README.md) — the email system (dashboard at `/mail`, sending through Cloudflare Email Service with an SES fallback, scheduled campaigns, SNS webhook, unsubscribe). Now hosted on the `admin` Worker; formerly the standalone `notifications-service` repo / `notify` Worker.
 - [`docs/ADMIN.md`](docs/ADMIN.md) — the recruit admin dashboard, auth, and endpoints.
-- [`docs/TESTING.md`](docs/TESTING.md) — the Playwright E2E suite (`e2e/`): how to run it, structure, and conventions.
+- [`docs/TESTING.md`](docs/TESTING.md) — the Playwright E2E suite (`e2e/`): how to run it, structure, conventions, the truth gates and how to promote a pending one, the accessibility spec.
 - [`docs/DESIGN.md`](docs/DESIGN.md), [`docs/EMAIL.md`](docs/EMAIL.md) — the getready landing design and email sending.
 
 ## Rules
@@ -108,12 +112,16 @@ intact and still EmDash's; only its skin changed.
 
 | Page        | Path               | What it shows                                                                                          |
 | ----------- | ------------------ | ------------------------------------------------------------------------------------------------------ |
-| Home        | `/`                | 302 → `/coming-soon`                                                                                   |
-| Home preview| `/preview-index`   | The version-H homepage design (built in the `cureva-ui` repo) served verbatim from `src/pages/_preview-index.html`, viewable while the root still redirects. `noindex` + robots-disallowed |
+| Home        | `/`                | 302 → `/coming-soon` (query kept); serves the homepage when `HOME_MODE=home`                           |
+| Homepage    | `/home`            | The homepage, built from `src/data` (waitlist block reads `OFFER`). `noindex` while `HOME_MODE` is off; 301 → `/` when on |
+| Privacy     | `/privacy`         | What the site collects and stores. Draft pending legal review while `STUDIO.legalName` is null         |
+| Terms       | `/terms`           | Same status as `/privacy`                                                                              |
+| Referral    | `/r/[code]`        | 302 → `/?ref=CODE` (`noindex`, `no-store`)                                                              |
+| Home preview| `/preview-index`   | The future homepage, viewable while the root still redirects. An Astro page on `VersionH` (`src/pages/preview-index.astro` + `src/styles/home.css` + `src/scripts/home.js`), ported from the `cureva-ui` build; the menu and membership read `src/data/menu.ts`. `noindex` + robots-disallowed |
 | Coming soon | `/coming-soon`     | The holding page: waitlist form, first-visit dialog, and the countdown/date that swaps at 60 days out  |
 | Get ready   | `/getready`        | Waiting-list landing; also the root of the standalone `getready` Worker                                |
 | Waitlist    | `/waitlist`        | Waiting-list holding page (near-duplicate of `/getready` — see PORTING.md)                             |
-| Early access| `/early-access`    | The full editorial homepage layout, as it will read once open. `noindex`                               |
+| Early access| `/early-access`    | Retired: 301 → `/preview-index` (it was a second, older homepage layout with invented content)        |
 | All posts   | `/posts`           | Article count, full post list with excerpts and tag chips                                              |
 | Post detail | `/posts/[slug]`    | Featured image, title, body, left meta column (authors + date), right TOC + search + categories gutter |
 | Search      | `/search`          | Full-text search UI                                                                                    |
@@ -125,6 +133,8 @@ intact and still EmDash's; only its skin changed.
 | Admin login | `/admin/login`     | Styled login form for the admin console                                                                |
 | Admin       | `/admin`           | Dashboard — widgets only: recruit pipeline, waitlist and email at a glance (auth-gated)                |
 | Recruit     | `/admin/recruit`   | Recruit pipeline — the `job_applications` list, résumé downloads, status + notes (auth-gated)          |
+| Waitlist    | `/admin/waitlist`  | Signups with attribution, interests, referral counts, filters; `/admin/waitlist.csv` exports it (auth-gated) |
+| Analytics   | `/admin/analytics` | First-party, cookieless visits and conversions (auth-gated)                                            |
 | Email       | `/admin/mail`      | Email dashboard — one page per item: compose, campaigns, templates, analytics, activity, suppressed, recruit alerts, settings (auth-gated) |
 
 ## Recruit & Admin
@@ -190,6 +200,18 @@ password-protected dashboard reviews them. **Guides: the form field contract is
   to the `recruit/` key prefix.
 - Local-dev admin credentials live in `.dev.vars` (gitignored).
 
+## R1 conventions (waves 0–2)
+
+- **Say only what is true.** Facts and offers come from `src/data/*`; a `null` value or a `false` `CLAIMS` flag renders nothing, never placeholder text. Unconfirmed copy currently stays live (`CLAIMS` default true, `OFFER.benefits` populated) pending client review; the truth gate lists each phrase as a `test.fixme` naming its flag.
+- **Waitlist v2.** `waitlist` has attribution, referral and profile columns (added lazily; `scripts/waitlist-v2.sql` for remote). `/api/waitlist` takes attribution, a referral code and returns a profile token; `/api/waitlist/profile` saves the optional second step; `/r/<code>` redirects to the holding page. The only cookie is `cv_wl` (JS-off success state). Disposable domains are rejected. Signups are limited to 5 per IP per 10 minutes, so tests send a distinct `CF-Connecting-IP` each.
+- **`WaitlistForm`** takes an `idPrefix` (safe to place twice) and renders `ShareLink` and `ProfileStep`. Keep its e2e hooks.
+- **Analytics** is first-party and cookieless: `analytics_events`, middleware page views via `waitUntil`, `POST /api/event`, `public/js/track.js` (`data-ev` clicks and `cv:track` CustomEvents), `/admin/analytics`. `ANALYTICS_SALT` must be set on every Worker in production or nothing is recorded; localhost uses a constant salt. `Sec-GPC` and `DNT` are honoured; rows are pruned after 400 days by the admin cron.
+- **Email.** `tpl-welcome` and `tpl-recruit-ack` are rebuilt; `tpl-recruit-interview` is sent when an application moves to "contacted" (`INTERVIEW_STATUS` in `src/utils/recruit-emails.ts`; there is no separate "interview" status). `upgradeKnownTemplates` never deletes; deletes live in the owner-run `scripts/email-templates-r1.sql`. `FROM_NAME` is "Cure Và".
+- **`/sitemap.xml`** is rewritten by the middleware to `src/pages/site-map.xml.ts` on all three Workers. Waitlist-result pages are `no-store`.
+- **The holding-page dialog is dismissible** (PO decision, `docs/product/03-po-review.md` section 5): Escape, backdrop and the close button each close it. It does not open for hash, campaign or referral arrivals.
+- **Structured data** uses `LocalBusinessLd`: no hours, founding date or `ReserveAction` while the studio is closed.
+- **Owner-run release actions, never run by an agent:** D1 backup, `scripts/cms-cleanup.sql`, `scripts/waitlist-v2.sql`, `scripts/analytics.sql`, `scripts/email-templates-r1.sql`, `ANALYTICS_SALT` on all Workers, then deploy `admin`, `curevanails`, `getready` in that order.
+
 ## Design system — Cure Và version H
 
 **The entire public site runs on one design system: version H**, imported
@@ -241,14 +263,14 @@ These are not preferences. Each is a bug that already happened once.
 
 | Layout | For |
 | --- | --- |
-| [`src/layouts/VersionH.astro`](src/layouts/VersionH.astro) | marketing pages — `/recruit`, `/recruit/apply`, `/getready`, `/waitlist`, `/early-access` |
+| [`src/layouts/VersionH.astro`](src/layouts/VersionH.astro) | marketing pages — `/home`, `/preview-index`, `/recruit`, `/recruit/apply`, `/getready`, `/waitlist`, `/privacy`, `/terms` |
 | [`src/layouts/Base.astro`](src/layouts/Base.astro) | content pages — Journal, articles, archives, search, static pages. Keeps every EmDash integration point (`EmDashHead`, `EmDashBodyStart/End`, `WidgetArea`, `LiveSearch`, menus). Pass `ground="paper"` for reading surfaces. |
 | [`src/pages/coming-soon.astro`](src/pages/coming-soon.astro) | carries its own document — it is the one page that must stay pixel-identical to the standalone build |
 
 Shared pieces: [`src/components/vh/RoleAccordion.astro`](src/components/vh/RoleAccordion.astro)
 (the four open roles, used by `/recruit` and `/recruit/apply`) and
 [`src/components/vh/WaitlistForm.astro`](src/components/vh/WaitlistForm.astro)
-(the `/api/waitlist` form, used by `/getready` and `/waitlist`).
+(the `/api/waitlist` form, used by `/getready`, `/waitlist`, `/home` and `/coming-soon`).
 
 ### Verifying a design change
 
@@ -317,8 +339,9 @@ exists.
   than decorative, and `build-page.py` guard 6 fails a build that breaks it.
 - **Don't edit anything under `design/version-h/css/` or `js/`.** They are
   byte-for-byte upstream; edit `cureva-ui` and re-copy.
-- **Don't add a second external request.** One Google Fonts link. `/early-access`
-  is the one documented exception.
+- **Don't add a second external request.** One Google Fonts link. Cloudflare
+  Turnstile on pages with a form (waitlist, `/recruit/apply`) is the one
+  documented exception, and only when `TURNSTILE_SITE_KEY` is set.
 - **Don't remove the `<noscript>` block** from a layout — without it the page
   renders as an empty ground for anyone without JavaScript.
 - Don't put a `.sec` class on anything that isn't a section shell; it carries

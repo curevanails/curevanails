@@ -1,0 +1,91 @@
+---
+/**
+ * Makes the full-screen menu behave as the modal it looks like.
+ *
+ * THE BUG, PART 1: `#menuPanel` is hidden with clip-path and
+ * `aria-hidden="true"` (design/version-h/css/05-chrome.css, js/runtime.js),
+ * which hides it from the eye and from screen readers but NOT from the
+ * keyboard: its six links stayed focusable, so a keyboard visitor met six
+ * invisible stops between the menu button and the hero's call to action on
+ * every page (WCAG 2.4.3, 2.4.7; found by the 2026-11-16 homepage critique).
+ *
+ * THE BUG, PART 2 (2026-11 audit): open, the panel covers the whole page
+ * but was not a modal. The runtime's Tab trap cycles only the links INSIDE
+ * #menuPanel, so the visible "Close" button (#burger, which lives in the
+ * bar) could not be reached by Tab at all; and `main` and the footer stayed
+ * readable to a screen reader underneath the curtain (WCAG 2.1.1, 2.4.3).
+ *
+ * THE FIX keeps runtime.js byte-for-byte upstream:
+ *   · the layouts render the panel `inert` + role="dialog" aria-modal. The
+ *     runtime opens the panel and focuses its first link in one synchronous
+ *     step, so `inert` has to come off BEFORE its click handler runs: this
+ *     listens to the burger's click in the capture phase, which fires first.
+ *   · the runtime flips `aria-hidden` on open/close; one observer reads that
+ *     and (a) puts `inert` back on the closed panel, (b) makes everything
+ *     else in <body> — main, footer, skip link, plugin islands — `inert`
+ *     while the panel is open, restoring exactly what it changed on close.
+ *   · Tab is handled in the CAPTURE phase on `document`, which runs before
+ *     the runtime's bubbling `keydown` on window; for Tab only it moves focus
+ *     itself and stops propagation, so the runtime's narrower trap never
+ *     sees the key. The cycle is every VISIBLE control in the bar (wordmark,
+ *     CTA, Close) plus the panel's own, in DOM order. Escape is left alone:
+ *     the runtime still closes on it and returns focus to the burger.
+ *
+ * Push upstream: the runtime's own set() should toggle `inert` and trap
+ * over the bar too; then this component and the attributes in the layouts
+ * can go.
+ */
+---
+<script is:inline>
+  (function () {
+    var panel = document.getElementById('menuPanel');
+    if (!panel || !('inert' in panel)) return;
+    var nav = document.getElementById('nav');
+    var made = [];        /* the elements THIS made inert, so close restores only those */
+
+    function isOpen() { return panel.getAttribute('aria-hidden') === 'false'; }
+
+    function background(on) {
+      if (on) {
+        Array.prototype.forEach.call(document.body.children, function (el) {
+          if (el === panel || el === nav || el.inert) return;
+          if (/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|LINK)$/.test(el.tagName)) return;
+          el.inert = true;
+          made.push(el);
+        });
+      } else {
+        made.forEach(function (el) { el.inert = false; });
+        made = [];
+      }
+    }
+
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#burger') && !isOpen()) panel.inert = false;
+    }, true);
+
+    new MutationObserver(function () {
+      var open = isOpen();
+      panel.inert = !open;
+      background(open);
+    }).observe(panel, { attributes: true, attributeFilter: ['aria-hidden'] });
+
+    var SEL = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),' +
+      'select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    function visible(el) {
+      return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || !isOpen()) return;
+      var list = [];
+      if (nav) list = list.concat(Array.prototype.slice.call(nav.querySelectorAll(SEL)));
+      list = list.concat(Array.prototype.slice.call(panel.querySelectorAll(SEL))).filter(visible);
+      if (!list.length) return;
+      e.preventDefault();
+      e.stopPropagation();   /* keep the runtime's panel-only trap from moving focus twice */
+      var i = list.indexOf(document.activeElement);
+      var next = i < 0 ? (e.shiftKey ? list.length - 1 : 0)
+        : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length;
+      list[next].focus({ preventScroll: true });
+    }, true);
+  })();
+</script>

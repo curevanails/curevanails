@@ -40,7 +40,7 @@ const subscribers = await loadSubscriberCount(mailDb());
 		<meta charset="utf-8" />
 		<meta content="width=device-width, initial-scale=1.0" name="viewport" />
 		<meta name="robots" content="noindex, nofollow" />
-		<title>{title} · CureVà Email</title>
+		<title>{title} · Cure Và Email</title>
 		<script is:inline>
 			// Apply theme before render to avoid a flash. TailAdmin pattern.
 			(function () {
@@ -61,16 +61,19 @@ const subscribers = await loadSubscriberCount(mailDb());
 					extend: {
 						colors: {
 							brand: {
-								25: "#F2F7FF", 50: "#ECF3FF", 100: "#DDE9FF", 200: "#C2D6FF",
-								300: "#9CB9FF", 400: "#7592FF", 500: "#465FFF", 600: "#3641F5",
-								700: "#2A31D8", 800: "#252DAE", 900: "#262E89", 950: "#161950",
+								// TRIAL palette "Stone" — olive in place of TailAdmin's blue
+								25: "#F6F7F3", 50: "#EEF0E9", 100: "#DFE3D6", 200: "#C6CDB9",
+								300: "#A6B096", 400: "#8C977B", 500: "#6B7560", 600: "#555E4B",
+								700: "#454D3D", 800: "#383F32", 900: "#2E3429", 950: "#1B1F18",
 							},
-							curva: { DEFAULT: "#3a656e", dark: "#2f545c", light: "#7fa8b1" },
+							// warm stone in place of the cool blue-grey (white on brand-500 4.8:1,
+							// gray-500 4.9:1 on the #F5F1E8 page, gray-400 4.7:1 on white)
 							gray: {
-								25: "#FCFCFD", 50: "#F9FAFB", 100: "#F2F4F7", 200: "#E4E7EC",
-								300: "#D0D5DD", 400: "#98A2B3", 500: "#667085", 600: "#475467",
-								700: "#344054", 800: "#1D2939", 900: "#101828", 950: "#0C111D",
+								25: "#FBF9F5", 50: "#F5F1E8", 100: "#EDE7DB", 200: "#E3DACA",
+								300: "#CFC4B1", 400: "#7A7368", 500: "#6E6860", 600: "#58564F",
+								700: "#45433F", 800: "#2D2D2D", 900: "#232323", 950: "#1A1A1A",
 							},
+							curva: { DEFAULT: "#555E4B", dark: "#454D3D", light: "#A6B096" },
 							"blue-light": {
 								25: "#F5FAFF", 50: "#EFF8FF", 100: "#D1E9FF", 200: "#B2DDFF",
 								300: "#84CAFF", 400: "#53B1FD", 500: "#2E90FA", 600: "#1570EF",
@@ -105,11 +108,11 @@ const subscribers = await loadSubscriberCount(mailDb());
 		</script>
 		<style is:inline>
 			.material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; vertical-align: middle; }
-			body { background: #F9FAFB; }
-			html.dark body { background: #101828; }
+			body { background: #F5F1E8; }
+			html.dark body { background: #1A1A1A; }
 			.nice-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-			.nice-scroll::-webkit-scrollbar-thumb { background: #D0D5DD; border-radius: 8px; }
-			.nice-scroll::-webkit-scrollbar-thumb:hover { background: #98A2B3; }
+			.nice-scroll::-webkit-scrollbar-thumb { background: #CFC4B1; border-radius: 8px; }
+			.nice-scroll::-webkit-scrollbar-thumb:hover { background: #A39A8B; }
 			html.dark .nice-scroll::-webkit-scrollbar-thumb { background: #344054; }
 			html.dark .nice-scroll::-webkit-scrollbar-thumb:hover { background: #475467; }
 			@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
@@ -183,7 +186,7 @@ const subscribers = await loadSubscriberCount(mailDb());
 
 				<slot />
 
-				<p class="text-center text-xs text-gray-400 dark:text-gray-500 pb-4">CureVà Beauty Lounge · Email · All times Mountain Time (Utah)</p>
+				<p class="text-center text-xs text-gray-400 dark:text-gray-500 pb-4">Cure Và Beauty Lounge · Email · All times Mountain Time (Utah)</p>
 			</main>
 		</div>
 

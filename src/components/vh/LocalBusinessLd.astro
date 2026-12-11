@@ -1,0 +1,58 @@
+---
+/**
+ * LocalBusinessLd — the studio as a schema.org `BeautySalon`.
+ *
+ * Built from STUDIO and menu.ts so it cannot drift from the page. Every
+ * unknown is OMITTED, never guessed: no `email` while STUDIO.email.hello is
+ * null, no street, postcode or geo until they are set, no `sameAs` until a
+ * profile exists. Deliberately absent while the studio is closed:
+ * `foundingDate`, `openingHoursSpecification` (hours for a studio nobody can
+ * visit yet) and any `ReserveAction` (there is no booking).
+ */
+import { STUDIO, studioSameAs, studioEmail } from "../../data/studio";
+import { SERVICES } from "../../data/menu";
+
+const ORIGIN = "https://curevanails.com";
+const prices = SERVICES.map((s) => s.price);
+const priceRange = `$${Math.min(...prices)}–$${Math.max(...prices)}`;
+
+const a = STUDIO.address;
+const address: Record<string, unknown> = {
+	"@type": "PostalAddress",
+	addressLocality: a.locality,
+	addressRegion: a.region,
+	addressCountry: a.country,
+};
+const street = [a.street, a.suite].filter(Boolean).join(", ");
+if (street) address.streetAddress = street;
+if (a.postalCode) address.postalCode = a.postalCode;
+
+const sameAs = studioSameAs();
+const email = studioEmail("hello");
+
+const data: Record<string, unknown> = {
+	"@context": "https://schema.org",
+	"@type": "BeautySalon",
+	name: STUDIO.name,
+	description:
+		"A waterless nail and skin care spa rooted in natural care and zero-gravity comfort — an intentionally quiet space to disconnect, reset, and slow down.",
+	url: `${ORIGIN}/`,
+	image: `${ORIGIN}/og.jpg`,
+	telephone: STUDIO.phone.e164,
+	address,
+	priceRange,
+	areaServed: "Salt Lake City, Utah",
+	knowsAbout: ["Waterless manicure", "Pedicure", "Facials", "Lash lift", "Brow shaping"],
+	slogan: "A new way to experience nail care.",
+};
+if (email) data.email = email;
+if (STUDIO.geo) {
+	data.geo = {
+		"@type": "GeoCoordinates",
+		latitude: STUDIO.geo.latitude,
+		longitude: STUDIO.geo.longitude,
+	};
+}
+if (sameAs.length) data.sameAs = sameAs;
+---
+<script type="application/ld+json" is:inline set:html={JSON.stringify(data)} />

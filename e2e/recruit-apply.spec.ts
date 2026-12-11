@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+
 import {
 	APPLY_URL,
 	E2E_SURNAME,
@@ -9,6 +10,7 @@ import {
 	fillApplication,
 	futureMonth,
 	submitApplication,
+	execRetry,
 } from "./helpers";
 
 /**
@@ -506,5 +508,39 @@ test.describe("API validation (server-side)", () => {
 			multipart: { ...validMultipart(), graduation_date: "5/2027" },
 		});
 		expect(res.status()).toBe(200);
+	});
+});
+
+test.describe("attribution (B12)", () => {
+	test("an application from ?utm_source=indeed stores utm_source='indeed'", async ({ page }) => {
+		const phone = "(801) 555-0177";
+		await page.goto(`${APPLY_URL}?utm_source=indeed&utm_medium=<b>job&utm_campaign=spring`);
+		await expect(page.locator('input[name="utm_source"]')).toHaveValue("indeed");
+		// cleanAttr strips the markup characters before they reach the page
+		await expect(page.locator('input[name="utm_medium"]')).toHaveValue("bjob");
+
+		await fillApplication(page, { overrides: { phone } });
+		const [response] = await Promise.all([
+			page.waitForResponse(
+				(r) => r.url().endsWith("/api/recruit") && r.request().method() === "POST",
+			),
+			submitApplication(page),
+		]);
+		const body = (await response.json()) as { ok: boolean; id?: string };
+		expect(body.ok).toBe(true);
+		expect(body.id).toMatch(/^[0-9a-f-]{36}$/);
+
+		// The id is a server-made UUID (checked above), so it is safe in the SQL.
+		const out = execRetry(
+			`npx wrangler d1 execute curevanails --local --json --command "SELECT utm_source, utm_medium, utm_campaign FROM job_applications WHERE id = '${body.id}'"`,
+			{ encoding: "utf8" },
+		);
+		const rows = (JSON.parse(out) as Array<{ results: Array<Record<string, string>> }>)[0].results;
+		expect(rows).toEqual([{ utm_source: "indeed", utm_medium: "bjob", utm_campaign: "spring" }]);
+	});
+
+	test("the small print links to /privacy and the running text says Cure Và", async ({ page }) => {
+		await expect(page.locator('.app-foot-note a[href="/privacy"]')).toBeVisible();
+		await expect(page.locator(SELECTORS.form)).not.toContainText("CURE VÀ");
 	});
 });

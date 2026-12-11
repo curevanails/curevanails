@@ -1,0 +1,200 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   TRIAL — palette "Stone": ivory + travertine, one touch of olive
+   ───────────────────────────────────────────────────────────────────────
+   The client found version H "too green" (all 19 tokens sit on hue
+   150–155) and then rejected a charcoal-brown night as "too brown". This
+   layer drops the dark ground altogether: the sections still alternate,
+   but between TRAVERTINE (where night was, :root) and IVORY (where paper
+   was, .on-light). Text is a neutral soft charcoal with no hue, and the
+   moodboard's matte olive survives only on --accent / --ring.
+
+   It is a LAYER, not an edit: design/version-h/css/ stays byte-for-byte
+   upstream. Loaded last by src/styles/version-h.css, it wins on order
+   alone. When the client signs off, these values move into cureva-ui's
+   01-tokens.css and this file goes.
+
+   Measured (WCAG 2.x):
+     travertine  ink 9.9 · muted-fg 5.3 · olive 4.9 · error 5.5
+     ivory       ink 11.7 · muted-fg 6.2 · olive 5.8
+     chip        ivory on charcoal 11.7 · white on olive 6.8
+   ═══════════════════════════════════════════════════════════════════════ */
+:root{
+  color-scheme:light;                   /* the meta tags say light too */
+  --background:38.4 30.9% 84.1%;        /* #E3DACA travertine */
+  --foreground:0 0% 17.6%;              /* #2D2D2D soft charcoal */
+  --card:40 34.9% 91.6%;                /* #F1ECE2 ivory, raised */
+  --card-foreground:0 0% 17.6%;
+  --popover:40 42.9% 94.5%;             /* #F7F3EB */
+  --popover-foreground:0 0% 17.6%;
+  --muted:38.6 25.5% 78.4%;             /* #D6CCBA, recessed */
+  --muted-foreground:46.7 5.4% 32.7%;   /* #58564F */
+  --primary:0 0% 17.6%;                 /* charcoal chip */
+  --primary-foreground:40 34.9% 91.6%;
+  --secondary:38.6 25.5% 78.4%;
+  --secondary-foreground:0 0% 17.6%;
+  --accent:88.4 11.2% 33.1%;            /* #555E4B olive-ink */
+  --accent-foreground:0 0% 100%;
+  --destructive:14.6 61.8% 33.9%;       /* #8C3B21 */
+  --destructive-foreground:40 34.9% 91.6%;
+  --border:38 23.8% 75.3%;              /* #CFC4B1 */
+  --input:38 23.8% 75.3%;
+  --ring:88.4 11.2% 33.1%;
+  --border-hairline:rgba(45,45,45,.14);
+  --border-hairline-2:rgba(45,45,45,.07);
+
+  --shadow-btn:0 1px 2px rgba(45,45,45,.10),0 18px 34px -26px rgba(45,45,45,.45);
+  --shadow-sm:0 1px 2px 0 rgba(45,45,45,.10);
+  --shadow:0 1px 3px 0 rgba(45,45,45,.12),0 1px 2px -1px rgba(45,45,45,.12);
+  --shadow-md:0 4px 6px -1px rgba(45,45,45,.12),0 2px 4px -2px rgba(45,45,45,.12);
+
+  --paper:#F1ECE2; --paper-2:#E3DACA;
+  --blue:hsl(38.6 25.5% 78.4%);
+  --sage-ink:hsl(88.4 11.2% 33.1%);
+  --teal-ink:hsl(46.7 5.4% 32.7%);
+  --ink:hsl(0 0% 17.6%); --ink-2:hsl(46.7 5.4% 32.7%);
+  --ink-3:hsl(46.7 5.4% 32.7%);
+  --line:rgba(45,45,45,.13); --line-2:rgba(45,45,45,.06);
+  --line-d:rgba(45,45,45,.14); --line-d2:rgba(45,45,45,.07);
+  --sh:0 1px 2px rgba(45,45,45,.05),0 24px 60px -44px rgba(45,45,45,.5);
+  --sh-d:0 30px 80px -50px rgba(45,45,45,.6);
+}
+
+.on-light{
+  --background:40 34.9% 91.6%;          /* #F1ECE2 ivory */
+  --foreground:0 0% 17.6%;
+  --card:0 0% 100%;
+  --card-foreground:0 0% 17.6%;
+  --popover:0 0% 100%;
+  --popover-foreground:0 0% 17.6%;
+  --muted:38.4 30.9% 84.1%;             /* travertine, recessed */
+  --muted-foreground:46.7 5.4% 32.7%;
+  --primary:0 0% 17.6%;
+  --primary-foreground:40 34.9% 91.6%;
+  --secondary:38.4 30.9% 84.1%;
+  --secondary-foreground:0 0% 17.6%;
+  --accent:88.4 11.2% 33.1%;
+  --accent-foreground:0 0% 100%;
+  --destructive:14.6 61.8% 33.9%;
+  --destructive-foreground:40 34.9% 91.6%;
+  --border:37.5 24% 80.4%;              /* #D9D0C1 */
+  --input:37.5 24% 80.4%;
+  --ring:88.4 11.2% 33.1%;
+  --border-hairline:rgba(45,45,45,.13);
+  --border-hairline-2:rgba(45,45,45,.06);
+}
+
+.nav--paper{
+  --background:40 34.9% 91.6%;
+  --foreground:0 0% 17.6%;
+  --muted-foreground:46.7 5.4% 32.7%;
+  --border:37.5 24% 80.4%;
+  --primary:0 0% 17.6%;
+  --primary-foreground:40 34.9% 91.6%;
+  --accent:88.4 11.2% 33.1%;
+  --accent-foreground:0 0% 100%;
+  --ring:88.4 11.2% 33.1%;
+}
+.nav--paper.open .mark i{color:hsl(var(--primary-foreground) / .6)}
+
+/* the three literals in 05-chrome.css that were green */
+.bigmark{color:hsl(38.6 25.5% 78.4%)}   /* a shade below the ground */
+.contour{--c:rgba(85,94,75,.09)}
+.on-light .contour{--c:rgba(85,94,75,.09)}
+
+/* ── fields ─────────────────────────────────────────────────────────────
+   Version H drew every field as a hairline underline and a placeholder at
+   55% of the quiet text colour. On night that read; on travertine the
+   underline measured 1.28:1 and the placeholder 2.3–2.6:1, so a form had
+   no visible edge and no readable prompt. Measured on travertine / ivory /
+   white:
+     underline   muted-fg at 80%   3.6 / 4.0 / 4.4   (WCAG 1.4.11 needs 3:1)
+     placeholder muted-fg solid    5.3 / 6.2 / 7.4
+   Focus thickens the underline to 2px of olive instead of changing a 1px
+   line's colour, which alone was too faint to find (WCAG 2.4.7).
+   `html` lifts these over /recruit/apply's own .inp/.hint rules, which load
+   after this file with the same specificity. */
+html .input,html .inp,html .search-input{
+  border-bottom-color:hsl(var(--muted-foreground) / .8)}
+html .input::placeholder,html .inp::placeholder,html .search-input::placeholder{
+  color:hsl(var(--muted-foreground));opacity:1}
+html .input:focus-visible,html .inp:focus-visible,html .search-input:focus-visible{
+  border-bottom-color:hsl(var(--ring));box-shadow:0 1px 0 hsl(var(--ring))}
+html .hint{color:hsl(var(--muted-foreground))}
+
+/* EmDash's own islands expose custom properties for exactly this */
+:root{
+  --emdash-search-border:hsl(var(--muted-foreground) / .8);
+  --emdash-search-border-focus:hsl(var(--ring));
+  --ec-form-border:hsl(var(--muted-foreground) / .8);
+  --ec-form-bg:hsl(var(--card));
+}
+html .emdash-live-search-input:focus-visible,
+html .ec-comment-form-field input:focus-visible,
+html .ec-comment-form-field textarea:focus-visible{
+  box-shadow:0 0 0 1px hsl(var(--ring))}
+
+/* ── the olive anchor ───────────────────────────────────────────────────
+   Travertine and ivory sit 1.17:1 apart, so a page of them alternating read
+   as one long cream scroll with no depth. `.on-olive` is the third ground:
+   the moodboard's matte green (Pantone 17-0112 is #7E8772, which carries
+   ivory at only 3.2:1, so this is the same hue taken to L 33%) with light
+   oak as its accent. It is a SCOPE, like .on-light — every token is
+   re-declared, and so are the brand aliases, because an alias resolves at
+   the element that declares it and would otherwise carry :root's charcoal
+   into a dark section. Used on: every footer, the founder section and the
+   waitlist band on /preview-index, and "Why we exist" on /recruit.
+   Measured on #565E4A:
+     foreground #F7F3EB 6.1 · muted-fg #DCD4C4 4.6 · oak accent #E4D2B4 4.6
+     error #F7D0C2 4.8 · card #4E5642 is recessed (text 6.9 / 5.2 on it) */
+.on-olive{
+  --background:84 11.9% 32.9%;          /* #565E4A */
+  --foreground:40 42.9% 94.5%;          /* #F7F3EB */
+  --card:84 13.2% 29.8%;                /* #4E5642, a deeper panel */
+  --card-foreground:40 42.9% 94.5%;
+  --popover:84 13.2% 29.8%;
+  --popover-foreground:40 42.9% 94.5%;
+  --muted:84 13.2% 29.8%;
+  --muted-foreground:40 25.5% 81.6%;    /* #DCD4C4 */
+  --primary:40 42.9% 94.5%;             /* ivory chip, charcoal label 12.4 */
+  --primary-foreground:0 0% 17.6%;
+  --secondary:84 13.2% 29.8%;
+  --secondary-foreground:40 42.9% 94.5%;
+  --accent:37.5 47.1% 80%;              /* #E4D2B4 light oak */
+  --accent-foreground:0 0% 17.6%;
+  --destructive:15.8 76.8% 86.5%;       /* #F7D0C2 */
+  --destructive-foreground:0 0% 17.6%;
+  --border:81.8 10.3% 42%;              /* #6E7660 */
+  --input:81.8 10.3% 42%;
+  --ring:37.5 47.1% 80%;
+  --border-hairline:rgba(247,243,235,.2);
+  --border-hairline-2:rgba(247,243,235,.09);
+
+  --night:hsl(var(--background)); --night-2:hsl(var(--card)); --night-3:hsl(var(--popover));
+  --cream:hsl(var(--primary)); --sage:hsl(var(--accent)); --sage-ink:hsl(var(--accent));
+  --on-dark:hsl(var(--foreground)); --on-dark-2:hsl(var(--muted-foreground));
+  --ink:hsl(var(--foreground)); --ink-2:hsl(var(--muted-foreground)); --ink-3:hsl(var(--muted-foreground));
+  --warn:hsl(var(--destructive));
+  --line:rgba(247,243,235,.2); --line-2:rgba(247,243,235,.09);
+  --line-d:rgba(247,243,235,.2); --line-d2:rgba(247,243,235,.09);
+  --sh-d:0 30px 80px -50px rgba(20,24,16,.7);
+
+  background:hsl(var(--background));color:hsl(var(--foreground));
+}
+.on-olive .bigmark{color:hsl(84 10.9% 36.1%)}   /* #5E6652, a shade above */
+.on-olive .contour{--c:rgba(247,243,235,.08)}
+
+/* ── small contrast leftovers from the audit ────────────────────────────
+   The section numerals sat at 60% opacity: 2.5:1 on travertine, 2.6:1 on
+   ivory. Solid quiet text is 5.3 / 6.2. */
+.ix,.on-light .ix{opacity:1;color:hsl(var(--muted-foreground))}
+
+/* /coming-soon on a phone: the copy fills the frame's middle, where the
+   scrim fell to 34% and the lede measured 4.3:1 over the photo. The middle
+   stop rises to 72% (the lede then measured 4.4:1 at 60%); the desktop scrim is restated unchanged because
+   `html` lifts this rule over the page's own media query too. */
+html .cs-shot::after{background:linear-gradient(180deg,hsl(var(--background) / .8),
+  hsl(var(--background) / .72) 46%,hsl(var(--background) / .92))}
+@media (min-width:900px){
+  html .cs-shot::after{background:linear-gradient(100deg,hsl(var(--background) / .92) 14%,
+    hsl(var(--background) / .58) 52%,hsl(var(--background) / .2))}
+}

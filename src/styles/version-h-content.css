@@ -20,13 +20,18 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* ── the shell every content page shares ─────────────────────────────── */
-.ct{padding-block:clamp(4.5rem,10vh,8rem)}
+/* the top pad clears the fixed nav before it adds air: at 4.5rem the h1
+   sat 90px from the top, crowding the bar (2026-11 audit) */
+.ct{padding-block:calc(var(--nav-h) + clamp(2.4rem,7vh,5rem)) clamp(4.5rem,10vh,8rem)}
 .ct-wrap{width:100%;max-width:var(--maxw);margin-inline:auto;padding-inline:var(--gut)}
 
 /* ── page head — the archive/index heading block ─────────────────────── */
 .page-header{display:grid;gap:1rem;max-width:62ch;
   margin-bottom:clamp(2.6rem,5.5vw,4.5rem)}
 .page-title{font-size:clamp(2.05rem,4.6vw,3.9rem)}
+/* the supporting sentence under a page title */
+.page-lede{font-size:clamp(1.02rem,1.15vw,1.16rem);line-height:1.65;max-width:52ch;
+  color:hsl(var(--muted-foreground))}
 .page-description{font-size:.82rem;font-weight:700;letter-spacing:.18em;
   text-transform:uppercase;color:hsl(var(--muted-foreground))}
 .empty,.no-posts{font-size:1rem;color:hsl(var(--muted-foreground))}
@@ -57,8 +62,8 @@
   color:hsl(var(--muted-foreground))}
 
 /* the meta line — bylines, date, reading time, tags */
-.post-meta,.card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;
-  font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+.post-meta,.card-meta,.article-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;
+  font-size:.72rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
   color:hsl(var(--muted-foreground));line-height:1}
 .meta-dot{width:3px;height:3px;border-radius:50%;flex:none;
   background:hsl(var(--muted-foreground) / .55)}
@@ -70,12 +75,16 @@
 .byline-sep,.byline-more{color:hsl(var(--muted-foreground) / .7)}
 .post-tags,.card-tags{display:flex;flex-wrap:wrap;gap:.4rem}
 .post-tag,.card-tag,.tag,.meta-tag{display:inline-block;white-space:nowrap;
-  border-radius:999px;padding:.42em .85em;font-size:.66rem;font-weight:700;
+  border-radius:999px;padding:.5em .9em;font-size:.72rem;font-weight:700;
   letter-spacing:.02em;text-transform:none;text-decoration:none;
   background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));
   transition:background .35s var(--ease),color .35s var(--ease)}
 a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
   color:hsl(var(--accent-foreground))}
+
+/* the tag row sits outside the row's link, so it needs its own bottom air
+   and has to stand above the hover plate */
+.posts-list .post-tags{position:relative;z-index:1;padding-bottom:clamp(1.5rem,3vw,2.2rem)}
 
 /* ── the post card — archives and related posts ─────────────────────── */
 .posts-grid,.more-grid{display:grid;gap:1.4rem}
@@ -100,6 +109,9 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
   color:hsl(var(--card-foreground));text-wrap:balance}
 .post-card:hover .card-title{color:hsl(var(--accent))}
 .card-excerpt{font-size:.9rem;line-height:1.6;color:hsl(var(--muted-foreground))}
+/* the card's tags follow its link, outside .card-body: give them the
+   body's inset instead of letting them sit flush on the card edge */
+.post-card .card-tags{padding:0 clamp(1.1rem,2.2vw,1.5rem) 1.3rem;align-self:start}
 
 /* ═══ the article ══════════════════════════════════════════════════════
    The three-column reading view: a left meta column for bylines and date,
@@ -108,9 +120,15 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
    read", and it does not collapse on desktop. */
 :root{--content-width:680px;--meta-col-width:190px;--gutter-width:210px}
 
+/* The article had no gutter: below 1080px its prose and title touched the
+   screen edge. And its hero ran full height, 1,220px at 1440, which put the
+   title below the fold. The page is now bounded like every other, and the
+   hero is a band capped at a little over half a screen. */
+.article{width:100%;max-width:var(--maxw);margin-inline:auto;padding-inline:var(--gut)}
 .article-hero{margin-bottom:clamp(2.2rem,5vw,3.6rem);border-radius:var(--radius-lg);
-  overflow:hidden;box-shadow:var(--sh)}
-.article-hero img{width:100%;height:auto;display:block}
+  overflow:hidden;box-shadow:var(--sh);aspect-ratio:4/3;max-height:56vh}
+@media (min-width:760px){.article-hero{aspect-ratio:21/9}}
+.article-hero img{width:100%;height:100%;object-fit:cover;display:block}
 
 .article-header{max-width:var(--content-width);margin-bottom:clamp(2.6rem,5vw,4rem)}
 .article-title{font-size:clamp(2.05rem,4.6vw,3.6rem);margin-bottom:1.1rem}
@@ -129,9 +147,12 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
   .article-meta-col,.article-sidebar{display:block}
   .meta-sticky,.sidebar-sticky{position:sticky;top:calc(var(--nav-h) + 2rem);
     display:grid;gap:1.6rem}
+  /* a sticky column taller than the screen can never be read to its end */
+  .sidebar-sticky{max-height:calc(100vh - var(--nav-h) - 4rem);overflow:auto;
+    overscroll-behavior:contain;scrollbar-width:thin}
 }
 .meta-block{display:grid;gap:.5rem}
-.meta-label{font-size:.62rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;
+.meta-label{font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;
   color:hsl(var(--accent))}
 .meta-value{font-size:.86rem;color:hsl(var(--muted-foreground))}
 .meta-tags{display:flex;flex-wrap:wrap;gap:.4rem}
@@ -142,13 +163,23 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
 .byline-role{font-size:.72rem;color:hsl(var(--muted-foreground))}
 
 /* the table of contents */
-.toc-title{font-size:.62rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;
+/* labels, not headings: Manrope capitals like every other label on the
+   site (.meta-label, .widget__title). As h2s they inherited Fraunces. */
+.toc-title,.more-title{font-family:Manrope,system-ui,sans-serif;font-variation-settings:normal;
+  line-height:1.3}
+.toc-title{font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;
   color:hsl(var(--accent));margin-bottom:.9rem}
 .toc-content{display:grid;gap:.45rem;font-size:.82rem;line-height:1.4}
+.toc-list{list-style:none;margin:0;padding:0;display:grid;gap:.25rem}
+.toc-item--nested{padding-left:.8rem}
+/* the TOC appears only once the script has built links into it */
+.toc:not(:has(a)){display:none}
 .toc-content a{display:block;text-decoration:none;color:hsl(var(--muted-foreground));
-  border-left:1px solid var(--border-hairline);padding:.15rem 0 .15rem .7rem;
+  border-left:1px solid var(--border-hairline);padding:.45rem 0 .45rem .7rem;min-height:24px;
   transition:color .35s var(--ease),border-color .35s var(--ease)}
-.toc-content a:hover{color:hsl(var(--foreground));border-left-color:hsl(var(--accent))}
+.toc-content a:hover,.toc-content a.active{color:hsl(var(--foreground));
+  border-left-color:hsl(var(--accent))}
+.toc-content a.active{border-left-width:2px;padding-left:calc(.7rem - 1px)}
 
 /* ── prose ────────────────────────────────────────────────────────────
    The body column. Manrope at 1.0625rem — the system's base is 1rem, and
@@ -156,20 +187,31 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
 .article-content,.page-content{font-size:1.0625rem;line-height:1.75;
   color:hsl(var(--foreground))}
 .article-content>*+*,.page-content>*+*{margin-top:1.35em}
-.article-content h2,.page-content h2{font-size:clamp(1.5rem,2.6vw,2.1rem);
+/* At 390 a 1.5rem light Fraunces H2 was barely heavier than the 17px body.
+   The floor rises to 1.75rem and both levels set a little more weight with
+   a text-size optical axis, which draws sturdier strokes than display. */
+.article-content h2,.page-content h2{font-size:clamp(1.75rem,2.6vw,2.1rem);
+  font-weight:370;font-variation-settings:"opsz" 48,"SOFT" 12,"WONK" 0;line-height:1.15;
   margin-top:2.4em;scroll-margin-top:calc(var(--nav-h) + 24px)}
-.article-content h3,.page-content h3{font-size:clamp(1.2rem,1.9vw,1.5rem);
+.article-content h3,.page-content h3{font-size:clamp(1.25rem,1.9vw,1.5rem);
+  font-weight:450;font-variation-settings:"opsz" 30,"SOFT" 12,"WONK" 0;line-height:1.2;
   margin-top:2em;scroll-margin-top:calc(var(--nav-h) + 24px)}
-.article-content p,.page-content p{max-width:70ch}
+/* 62ch reads at about 68–72 characters a line; 70ch ran to ~84 */
+.article-content p,.page-content p{max-width:62ch;text-wrap:pretty}
 .article-content a,.page-content a{color:hsl(var(--accent));
   text-underline-offset:3px;text-decoration-thickness:1px}
 .article-content ul,.article-content ol,.page-content ul,.page-content ol{
   padding-left:1.3em;display:grid;gap:.5em}
-.article-content li,.page-content li{max-width:68ch}
+.article-content li,.page-content li{max-width:60ch}
 .article-content li::marker,.page-content li::marker{color:hsl(var(--accent))}
-.article-content blockquote,.page-content blockquote{margin-inline:0;padding-left:1.4rem;
-  border-left:2px solid hsl(var(--accent));font-family:Fraunces,Georgia,serif;
-  font-weight:300;font-size:1.2rem;line-height:1.45;color:hsl(var(--foreground))}
+/* a pull quote is set by its type, with a short accent rule over it — not
+   a side bar, which reads as a boxed card rather than a quotation */
+.article-content blockquote,.page-content blockquote{margin-inline:0;padding-top:1.1rem;
+  position:relative;max-width:52ch;font-family:Fraunces,Georgia,serif;
+  font-weight:300;font-size:1.3rem;line-height:1.42;letter-spacing:-.01em;
+  color:hsl(var(--foreground))}
+.article-content blockquote::before,.page-content blockquote::before{content:"";
+  position:absolute;left:0;top:0;width:2.4rem;height:1px;background:hsl(var(--accent))}
 .article-content img,.page-content img{border-radius:var(--radius-md);
   box-shadow:var(--sh)}
 .article-content figure,.page-content figure{margin-inline:0}
@@ -187,18 +229,20 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
   font-size:.92rem}
 .article-content th,.article-content td,.page-content th,.page-content td{
   text-align:left;padding:.65rem .8rem;border-bottom:1px solid var(--border-hairline)}
-.article-content th,.page-content th{font-size:.66rem;font-weight:800;letter-spacing:.16em;
+.article-content th,.page-content th{font-size:.72rem;font-weight:800;letter-spacing:.16em;
   text-transform:uppercase;color:hsl(var(--muted-foreground))}
 
 .article-comments{margin-top:clamp(3rem,6vw,5rem);padding-top:clamp(2rem,4vw,3rem);
   border-top:1px solid var(--border-hairline)}
 .sidebar-widgets{display:grid;gap:1.2rem}
+/* EmDash's comment button draws a white focus outline — invisible on paper */
+html .ec-comment-form-submit:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:3px}
 
 /* ── related posts ───────────────────────────────────────────────────── */
 .more-posts{border-top:1px solid var(--border-hairline);
   padding-block:clamp(3.4rem,7vh,5.5rem)}
 .more-inner{width:100%;max-width:var(--maxw);margin-inline:auto;padding-inline:var(--gut)}
-.more-title{font-size:.68rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;
+.more-title{font-size:.72rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;
   color:hsl(var(--accent));margin-bottom:1.8rem}
 
 /* ── search ──────────────────────────────────────────────────────────── */
@@ -234,7 +278,8 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
 .search-result:hover .result-title{color:hsl(var(--accent))}
 .result-snippet{font-size:.92rem;line-height:1.6;color:hsl(var(--muted-foreground));
   max-width:70ch}
-.result-snippet mark{background:hsl(var(--accent) / .22);color:inherit;
+/* the match reads in full ink: inherited muted text on the tint was 4.0:1 */
+.result-snippet mark{background:hsl(var(--accent) / .22);color:hsl(var(--foreground));
   padding:.05em .2em;border-radius:3px}
 
 /* ── archives ────────────────────────────────────────────────────────── */
@@ -245,7 +290,7 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
   color:hsl(var(--accent));line-height:1}
 .archive-label::before{content:"";width:22px;height:1px;background:currentColor;flex:none}
 .archive-title{font-size:clamp(2.05rem,4.6vw,3.9rem)}
-.archive-count{font-size:.68rem;font-weight:700;letter-spacing:.18em;
+.archive-count{font-size:.72rem;font-weight:700;letter-spacing:.18em;
   text-transform:uppercase;color:hsl(var(--muted-foreground))}
 
 /* ── static pages + 404 ──────────────────────────────────────────────── */
@@ -254,6 +299,8 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
   padding-block:clamp(5rem,14vh,10rem)}
 .not-found h1{font-size:clamp(2.6rem,7.4vw,6rem)}
 .not-found p{font-size:clamp(1.02rem,1.15vw,1.16rem);color:hsl(var(--muted-foreground))}
+.not-found .not-found-ctas{display:flex;flex-wrap:wrap;gap:.75rem}
+.no-posts a,.search-summary a{color:hsl(var(--accent));text-underline-offset:3px}
 
 /* ── EmDash widget areas ──────────────────────────────────────────────
    A seed-defined widget renders `.widget-area > .widget > .widget__title
@@ -261,10 +308,26 @@ a.tag:hover,a.card-tag:hover,a.meta-tag:hover{background:hsl(var(--accent));
    has to read as one more column, not as loose text. */
 .widget-area{display:grid;gap:1.4rem}
 .foot .widget-area{margin-top:1.4rem}
-.widget__title{font-size:.66rem;font-family:Manrope,sans-serif;font-weight:800;
+.widget__title{font-size:.72rem;font-family:Manrope,sans-serif;font-weight:800;
   letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--accent));
   margin:0 0 .7rem}
 .widget__content{font-size:.9rem;line-height:1.65;color:hsl(var(--muted-foreground))}
 .widget__content p+p{margin-top:.7em}
 .widget__content a{color:hsl(var(--accent));text-underline-offset:3px}
 .sidebar-widgets .widget__content{font-size:.86rem}
+/* EmDash's category / tag widgets: their links rendered 19–23px tall.
+   Each is a ≥24px target with a little air between rows. */
+.widget-categories,.widget-tags__cloud{list-style:none;margin:0;padding:0;
+  display:flex;flex-direction:column;gap:.2rem}
+.widget-tags__cloud{flex-direction:row;flex-wrap:wrap;gap:.35rem .9rem}
+.widget-categories li,.widget-tags__cloud li{display:flex;align-items:center;gap:.4rem}
+.widget-categories__link,.widget-tags__link{display:inline-flex;align-items:center;
+  min-height:24px;padding-block:.3rem}
+.widget-categories__count,.widget-tags__count{font-size:.78em;
+  color:hsl(var(--muted-foreground))}
+
+/* B08 — 44px tap areas. Journal tag chips and every footer link (the
+   VersionH layout carries the same footer rule in its own style block).
+   The chip keeps its pill look; the min-height only grows the hit area. */
+.post-tag,.card-tag,.tag,.meta-tag{display:inline-flex;align-items:center;min-height:44px}
+.foot ul a,.foot address a,.foot-legal a{min-height:44px;display:inline-flex;align-items:center}

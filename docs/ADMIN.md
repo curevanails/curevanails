@@ -90,6 +90,8 @@ middleware serves them at the **root** — the whole Worker *is* the admin:
 | Dashboard (widgets) | `/` | `/admin` |
 | Recruit pipeline | `/recruit` | `/admin/recruit` |
 | Waitlist | `/waitlist` | `/admin/waitlist` |
+| Waitlist CSV | `/waitlist.csv` | `/admin/waitlist.csv` |
+| Analytics | `/analytics` | `/admin/analytics` |
 | Email dashboard | `/mail[/…]` | `/notify[/…]` (rewrite) |
 | Login / logout | `/login`, `/logout` | `/admin/login`, `/admin/logout` |
 | Résumé download | `/file?key=…` | `/admin/file` |
@@ -169,6 +171,10 @@ there is a proper login UI rather than the browser's native popup).
 | ---------------- | -------- | --------- | ------------- |
 | `ADMIN_PASSWORD` | ✅ yes    | —         | `admin`       |
 | `ADMIN_USERNAME` | optional | `"admin"` | `admin`       |
+| `ANALYTICS_SALT` | for analytics | — | **all three** (`curevanails`, `getready`, `admin`) |
+
+`ANALYTICS_SALT` keys the daily visitor hash. **Production records nothing
+without it**; localhost uses a constant development salt. See section 8.
 
 Set them after the first deploy (interactive prompt):
 
@@ -247,3 +253,50 @@ drive the **build** with the alternate config via the `WRANGLER_CONFIG` env var
 
 See [`docs/RECRUIT.md`](RECRUIT.md) for the full apply-form field contract and
 [`docs/TESTING.md`](TESTING.md) for the E2E suite that guards this flow.
+
+---
+
+## 8. Waitlist, CSV and analytics (R1)
+
+### `/admin/waitlist`
+
+Besides the original columns the table shows what the v2 waitlist captures:
+first name, interests (`nails, skin, lashes, membership, expecting, gifting`),
+postcode, channel (`utm_source`, else the referrer host, else "direct"), the
+referral count for each member's `ref_code`, and the welcome-email status. It
+filters by status (the stat cards), source and channel. The referrer sees a
+**count only** in admin, never the names of the people they referred.
+
+### `/admin/waitlist.csv`
+
+The same columns as the table, as `waitlist-YYYY-MM-DD.csv`. The endpoint
+**checks the session itself** (404 without `ADMIN_PASSWORD`, redirect to login
+without a valid cookie) in addition to the middleware gate, never selects the
+unsubscribe or profile tokens, phone, notes or discount code, and is
+formula-injection safe: a cell starting `= + - @`, tab or CR is prefixed with
+`'`.
+
+### `/admin/analytics`
+
+First-party, cookieless page-view and conversion counts from the
+`analytics_events` table: visitors and views for 7 and 28 days, signups,
+referred signups, apply starts and submits, top pages and referrers, and
+conversion by channel. Recording rules (`src/utils/analytics.ts`):
+
+- Page views are recorded by `src/middleware.ts` through `waitUntil`; custom
+  events arrive at `POST /api/event` from `public/js/track.js`. Event names are
+  a fixed list (`waitlist_submit`, `referral_share`, `profile_saved`,
+  `profile_skipped`, `apply_start`, `apply_section`, `apply_submit`); an unknown
+  name is a 400, more than 60 a minute per IP a 429.
+- The visitor id is a hash of IP, user agent and day under `ANALYTICS_SALT`, so
+  it rotates daily and nothing is stored in the browser. **No salt in
+  production means nothing is recorded.**
+- Bots, prefetches, the e2e user agent (`CureVaE2E`), `Sec-GPC: 1` and `DNT: 1`
+  are never recorded.
+- Rows older than 400 days are pruned by the admin Worker's cron.
+
+### `/admin/recruit` interview email
+
+Moving an application's status to "contacted" (`INTERVIEW_STATUS` in
+`src/utils/recruit-emails.ts`; there is no separate "interview" status yet)
+sends `tpl-recruit-interview` once, when the operator ticks the send box.

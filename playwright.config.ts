@@ -30,7 +30,13 @@ export default defineConfig({
 		trace: "on-first-retry",
 	},
 	projects: [
-		{ name: "chromium", use: { ...devices["Desktop Chrome"] } },
+		{
+			name: "chromium",
+			use: {
+				...devices["Desktop Chrome"],
+				userAgent: `${devices["Desktop Chrome"].userAgent} CureVaE2E`,
+			},
+		},
 		// The display suite also runs in WebKit. It is the engine most of this
 		// site's visitors are on (Safari, and every browser on iOS), and it is
 		// where a Chromium-only suite misses a layout break — `overflow:clip`,
@@ -41,7 +47,10 @@ export default defineConfig({
 		// for no extra coverage of the thing being tested.
 		{
 			name: "webkit-design",
-			use: { ...devices["Desktop Safari"] },
+			use: {
+				...devices["Desktop Safari"],
+				userAgent: `${devices["Desktop Safari"].userAgent} CureVaE2E`,
+			},
 			testMatch: /design\.spec\.ts/,
 		},
 	],

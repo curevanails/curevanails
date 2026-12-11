@@ -18,8 +18,11 @@
 @media (max-width:820px){
   /* ── reach ─────────────────────────────────────────────────────────
      A link in a stacked list is a thumb target, not a line of prose. */
-  .foot ul a,
-  .foot address a{padding-block:.62em;min-height:44px;display:flex;
+  .foot ul a{padding-block:.62em;min-height:44px;display:flex;
+    align-items:center}
+  /* inside <address> the link sits between <br>s: inline-flex keeps the
+     44px target without the block adding a second, blank line break */
+  .foot address a{padding-block:.62em;min-height:44px;display:inline-flex;
     align-items:center}
   .foot-legal a{padding-block:.5em;min-height:40px;display:inline-flex;
     align-items:center}

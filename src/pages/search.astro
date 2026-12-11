@@ -13,6 +13,23 @@ const query = Astro.url.searchParams.get("q")?.trim() || "";
 const { items: results } = query
 	? await search(query, { collections: ["posts"], limit: 30 })
 	: { items: [] };
+
+/* The FTS snippet arrives with <mark> highlighting and entities, so compare
+   the bare text: tags stripped, the common entities decoded, whitespace,
+   case and trailing punctuation/ellipsis normalised. */
+function plain(html: string): string {
+	return html
+		.replace(/<[^>]*>/g, "")
+		.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
+		.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+		.replace(/\s+/g, " ")
+		.replace(/[\s.…]+$/u, "")
+		.trim()
+		.toLowerCase();
+}
+function sameText(snippet: string, title: string | null | undefined): boolean {
+	return !!title && plain(snippet) === plain(title);
+}
 ---
 
 <Base
@@ -23,7 +40,7 @@ const { items: results } = query
 		<h1 class="search-title">Search</h1>
 
 		<form method="get" action="/search" class="search-form" role="search">
-			<label class="sr" for="q">Search posts and pages</label>
+			<label class="sr" for="q">Search the Journal</label>
 			<input
 				id="q"
 				type="search"
@@ -31,7 +48,6 @@ const { items: results } = query
 				value={query}
 				placeholder="Search posts…"
 				class="search-input"
-				autofocus
 			/>
 			<button type="submit" class="search-button">Search</button>
 		</form>
@@ -40,7 +56,7 @@ const { items: results } = query
 			query && (
 				<p class="search-summary">
 					{results.length === 0
-						? `No results for "${query}"`
+						? <>No results for “{query}”. Try another word, or <a href="/posts">browse the Journal</a>.</>
 						: `${results.length} result${results.length === 1 ? "" : "s"} for "${query}"`}
 				</p>
 			)
@@ -58,7 +74,8 @@ const { items: results } = query
 								<h2 class="result-title">
 									{result.title ?? "Untitled"}
 								</h2>
-								{result.snippet && (
+								{/* an excerpt that IS the title would print the title twice */}
+								{result.snippet && !sameText(result.snippet, result.title) && (
 									<p class="result-snippet" set:html={result.snippet} />
 								)}
 							</a>

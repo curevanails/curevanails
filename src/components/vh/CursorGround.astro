@@ -40,6 +40,11 @@
   #cur.on-paper{box-shadow:inset 0 0 0 1.4px var(--ink)}
   /* ...and its label chip, which is cream-on-night by default. */
   #cur.on-paper b{color:var(--paper);background:var(--ink)}
+  /* TRIAL palette "Stone": over an olive anchor (.on-olive) the ring is
+     ivory. `--paper` resolves at :root to a literal ivory, so it holds here,
+     outside every theme scope. */
+  #cur.on-olive{box-shadow:inset 0 0 0 1.4px var(--paper)}
+  #cur.on-olive b{color:var(--ink);background:var(--paper)}
 </style>
 
 <script is:inline>
@@ -47,13 +52,18 @@
     var cur = document.getElementById('cur');
     if (!cur) return;
     /* Delegated, passive, and only ever writes a class. Bound unconditionally:
-       the ring is display:none unless (pointer:fine) and motion is allowed, so
-       on a phone or under prefers-reduced-motion this costs one class write on
-       a hidden element and nothing else. */
+       the ring is display:none unless (hover:hover) and (pointer:fine) and
+       motion is allowed — upstream gates on (pointer:fine) alone, and
+       src/styles/polish.css §10 adds the hover half, which kept the ring
+       parked at one spot on phone captures — so on a phone or under
+       prefers-reduced-motion this costs one class write on a hidden element
+       and nothing else. */
     addEventListener('pointerover', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
-      cur.classList.toggle('on-paper', !!t.closest('.on-light, .nav--paper'));
+      var olive = !!t.closest('.on-olive');
+      cur.classList.toggle('on-olive', olive);
+      cur.classList.toggle('on-paper', !olive && !!t.closest('.on-light, .nav--paper'));
     }, { passive: true });
   })();
 </script>

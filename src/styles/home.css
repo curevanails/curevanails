@@ -1,0 +1,647 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Cure Và · the homepage (/preview-index) — section layer
+   ───────────────────────────────────────────────────────────────────────
+   PORTED from the design build's single document (cureva-ui,
+   dist/public/version-h/index.html, kept here until this port as
+   src/pages/_preview-index.html). The six system layers come from
+   src/styles/version-h.css through the VersionH layout; this file is only
+   what the homepage's own sections add.
+
+   What changed in the port, and why (layout pass, 2026-11-16):
+   · Colour: every rule reads a token — hsl(var(--x)) — instead of the
+     night-palette literals and brand aliases the build used, so a section
+     re-themes with its ground (:root travertine, .on-light ivory,
+     .on-olive olive) and with any future palette.
+   · Rhythm: three tiers. `.sec--lead` for the three sections the page is
+     built around (hero, founder, waitlist), `.sec` for support, and
+     `.part` for the joins inside a merged chapter. The build had one
+     padding value on fourteen sections, so none of them led.
+   · Structure: the corner numbers and the eyebrow over every heading are
+     gone; the headings carry themselves. The scroll-pinned visit runs on
+     200vh, not 440vh. The difference deck is a grid, not a sticky stack.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── rhythm — .sec--lead, .part and .part-head live in rhythm.css ─────── */
+.head{display:grid;gap:1.25rem;max-width:62ch;margin-bottom:clamp(2.6rem,5vw,4.4rem)}
+@media (min-width:960px){
+  .head--split{grid-template-columns:1.25fr .75fr;gap:2.6rem;max-width:none;align-items:end}
+  .head--split .lede{justify-self:end}
+}
+
+/* ═══ HERO — one room, one line, one button ═════════════════════════════ */
+.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;
+  justify-content:flex-end;padding-top:calc(var(--nav-h) + 1.4rem);
+  padding-bottom:clamp(3.6rem,11vh,7rem);overflow:clip;isolation:isolate}
+.hero-shot{position:absolute;inset:0;z-index:-2;overflow:hidden}
+.hero-shot img{width:100%;height:100%;object-fit:cover;object-position:56% 50%;
+  filter:saturate(1.05) brightness(1.04)}
+@media (prefers-reduced-motion:no-preference){
+  .hero-shot img{animation:roomDrift 52s var(--ease-io) infinite alternate}
+  @keyframes roomDrift{from{transform:scale(1.04)}
+    to{transform:scale(1.11) translate3d(-1.2%,-.9%,0)}}
+}
+/* the plate is cut for where the copy is: a foot on a phone, a column on
+   desktop, in the ground's own colour so the copy sits on the room */
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,hsl(var(--background) / .5) 0 7%,hsl(var(--background) / .08) 20%,
+    hsl(var(--background) / .55) 40%,hsl(var(--background) / .86) 62%,hsl(var(--background) / .95) 100%)}
+@media (min-width:900px){
+  .hero::before{background:
+    linear-gradient(90deg,hsl(var(--background) / .88) 0 5%,hsl(var(--background) / .7) 28%,
+      hsl(var(--background) / .24) 56%,transparent 78%),
+    linear-gradient(180deg,hsl(var(--background) / .46) 0 7%,transparent 26%,
+      transparent 60%,hsl(var(--background) / .66) 100%)}
+}
+.hero-in{position:relative;z-index:2;display:grid;justify-items:start;
+  gap:clamp(1.05rem,2.2vw,1.7rem)}
+.hero-h{letter-spacing:-.036em;line-height:.96;color:hsl(var(--foreground));
+  font-size:clamp(2.7rem,8vw,6.4rem);max-width:13ch;
+  text-shadow:0 2px 34px hsl(var(--background) / .55)}
+.hero-h .ln{display:block;overflow:hidden;padding-bottom:.06em}
+.hero-h .ln>span{display:block}
+.hero-h em{font-style:italic;color:hsl(var(--accent))}
+.hero-say{font-size:clamp(1.02rem,1.35vw,1.18rem);line-height:1.66;
+  color:hsl(var(--foreground));max-width:46ch}
+.hero-in>.eyebrow{color:hsl(var(--foreground))}
+/* the entrance waits for the preloader's curtain. The layout sets
+   html.pre-wait in <head> (scripting only) and clears it the moment the
+   curtain starts to lift; while it is there every entrance is paused on
+   its first frame, so the rise plays in view instead of under the curtain.
+   The curtain lifts from the floor on --ease-soft, so the copy at the foot
+   of the hero is uncovered almost at once and the delays are short. A
+   repeat view (curtain skipped) never has pre-wait and plays at load. With
+   scripting off the page's <noscript> turns the entrance off altogether. */
+.hero-h .ln>span{animation:lineUp 1.25s var(--ease) both;
+  animation-delay:calc(var(--d,0ms) + 120ms)}
+@keyframes lineUp{from{transform:translate3d(0,108%,0)}to{transform:none}}
+.hero-in>.eyebrow{animation:preFade .9s .1s var(--ease) both}
+.hero-say{animation:preFade 1s .62s var(--ease) both}
+.hero-cta{animation:preFade 1s .8s var(--ease) both}
+html.pre-wait :is(.hero-h .ln>span,.hero-in>.eyebrow,.hero-say,.hero-cta,.scrollcue){
+  animation-play-state:paused}
+/* the system's .eyebrow is .68rem; the hero's runs at the label floor */
+.hero .eyebrow{font-size:.72rem}
+/* portrait screens: a full-height crop of a 16:9 room keeps about a quarter
+   of its width, and with the copy at the foot the chairs sat behind the
+   words under a wall of plaster (the 36% crop was bare wall). The photograph
+   takes the top of the hero instead, so it is drawn about twice as wide:
+   the chairs, the plant and the console all sit above the copy, and the
+   picture fades into the ground where the words start. */
+@media (max-width:899px){
+  .hero-shot{bottom:auto;height:66%;
+    -webkit-mask-image:linear-gradient(180deg,hsl(var(--foreground)) 72%,transparent);
+    mask-image:linear-gradient(180deg,hsl(var(--foreground)) 72%,transparent)}
+  .hero-shot img{object-position:70% 60%}
+}
+@media (max-width:619px){
+  .hero{min-height:min(100svh,46rem);padding-bottom:clamp(2.6rem,8vh,4.4rem)}
+  .hero-shot{height:60%}
+  /* a portrait screen puts the copy in the bottom half: the top half is
+     the room, so the plate starts under the nav and only thickens where
+     the words are (the desktop stops washed the whole photograph out) */
+  .hero::before{background:linear-gradient(180deg,hsl(var(--background) / .4) 0,
+    hsl(var(--background) / 0) 14%,hsl(var(--background) / .1) 36%,
+    hsl(var(--background) / .72) 54%,hsl(var(--background) / .92) 72%,hsl(var(--background) / .96) 100%)}
+  .hero-h{font-size:clamp(2.5rem,12vw,4rem);max-width:11ch}
+}
+.scrollcue{display:none;align-items:center;gap:.7rem;font-size:.7rem;font-weight:800;
+  letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--foreground))}
+@media (min-width:900px){
+  .scrollcue{display:flex;position:absolute;z-index:2;
+    right:var(--gut);bottom:clamp(1.8rem,6vh,3.6rem)}
+  .scrollcue{animation:preFade 1s 1.1s var(--ease) both}
+}
+.scrollcue i{width:1px;height:44px;background:linear-gradient(hsl(var(--accent)),transparent);
+  position:relative;overflow:hidden}
+.scrollcue i::after{content:"";position:absolute;inset:0;background:hsl(var(--foreground));
+  animation:cue 2.4s var(--ease) infinite}
+@keyframes cue{0%{transform:translateY(-100%)}60%,100%{transform:translateY(100%)}}
+
+/* ═══ MANIFESTO — three words, one picture each ═════════════════════════ */
+.mani{display:grid;gap:clamp(1.6rem,4vw,3.4rem)}
+@media (min-width:1000px){.mani{grid-template-columns:1fr 1fr;align-items:center}}
+.mani-words{display:grid;gap:.2rem}
+.mword{position:relative;display:flex;align-items:center;gap:1.1rem;width:100%;
+  background:none;border:0;padding:.42em 0;cursor:pointer;text-align:left;
+  font-family:Fraunces,serif;font-weight:300;letter-spacing:-.03em;
+  font-size:clamp(2.4rem,6.6vw,5.2rem);line-height:1.02;color:hsl(var(--muted-foreground));
+  transition:color .5s var(--ease)}
+.mword em{font-style:normal}
+.mword::before{content:"";width:0;height:2px;background:hsl(var(--accent));flex:none;
+  transition:width .6s var(--ease)}
+.mword.on{color:hsl(var(--foreground))}
+.mword.on::before{width:clamp(28px,4vw,64px)}
+.mani-say{position:relative;min-height:5.2em;margin-top:1.4rem;max-width:46ch}
+.mani-say p{position:absolute;opacity:0;transform:translate3d(0,12px,0);
+  transition:opacity .55s var(--ease),transform .6s var(--ease);color:hsl(var(--muted-foreground));
+  max-width:46ch}
+.mani-say p.on{opacity:1;transform:none;position:relative}
+.mani-stack{position:relative;margin:0;aspect-ratio:4/5;border-radius:var(--r-lg);overflow:hidden;
+  box-shadow:var(--sh-d)}
+/* a tablet column is near desktop width but one column deep: a 4:5 frame
+   there was a screen and a half tall, so it runs wide instead */
+@media (min-width:620px) and (max-width:999px){.mani-stack{aspect-ratio:16/10}}
+@media (min-width:1000px){.mani-stack{aspect-ratio:5/6}}
+/* incoming: a wipe up and a settle; outgoing: a quick fade only, with no
+   clip reversal (the outgoing frame jumps to its clipped state once it is
+   transparent). From the keyboard, a plain cross-fade: a wipe on every
+   arrow press is motion nobody asked for. */
+.mani-stack img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:0;transform:scale(1.1);clip-path:inset(0 0 100% 0);
+  transition:opacity .25s var(--ease),transform 0s .25s,clip-path 0s .25s}
+.mani-stack img.on{opacity:1;transform:scale(1);clip-path:inset(0 0 0 0);
+  transition:opacity .25s var(--ease),transform .8s var(--ease),clip-path .6s var(--ease-soft)}
+.mani-stack.kb img,.mani-stack.kb img.on{transform:scale(1);clip-path:inset(0 0 0 0);
+  transition:opacity .25s var(--ease)}
+.mani-cap{position:absolute;left:1.1rem;bottom:1.1rem;z-index:2;display:flex;
+  align-items:center;gap:.6rem;padding:.55em 1em;border-radius:999px;
+  background:hsl(var(--card) / .78);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:hsl(var(--foreground))}
+
+/* ═══ THE VISIT — played sideways ═══════════════════════════════════════
+   Default and every touch device: a native scroll-snap row. Fine pointer
+   with scroll-driven animation: the section pins and the row pans. 200vh
+   of runway for six cards — at 440vh it moved about one card per screen
+   and most of its frames were the same frame. */
+.ritual{background:hsl(var(--background));position:relative}
+.rit-pin{padding-block:clamp(5.5rem,12vh,9.5rem)}
+.rit-head{width:100%;box-sizing:border-box;max-width:var(--maxw);margin-inline:auto;padding-inline:var(--gut);
+  display:grid;gap:1rem;margin-bottom:clamp(2.4rem,4.5vw,3.8rem)}
+@media (min-width:820px){.rit-head{grid-template-columns:1fr auto;align-items:end;gap:2rem}}
+.rit-track{display:flex;gap:clamp(1rem,2vw,1.6rem);overflow-x:auto;overscroll-behavior-x:contain;
+  scroll-snap-type:x proximity;scroll-padding-inline:var(--gut);
+  padding-inline:var(--gut);padding-bottom:1.4rem;scrollbar-width:none}
+.rit-track::-webkit-scrollbar{display:none}
+/* photograph on top at full strength, copy underneath on the card's own
+   fill. The caption used to sit on the photograph under a near-solid ivory
+   plate, which washed every picture to mud to keep the words legible. */
+.rp{position:relative;flex:0 0 auto;width:min(78vw,392px);scroll-snap-align:start;
+  display:flex;flex-direction:column;
+  border-radius:var(--r-lg);overflow:hidden;background:hsl(var(--card));
+  box-shadow:var(--sh-d)}
+.rp .fr{border-radius:0;aspect-ratio:4/5;flex:none}
+.rp-body{padding:clamp(1.1rem,2vw,1.6rem);display:grid;gap:.5rem;align-content:start;flex:1}
+.rp-n{display:flex;align-items:center;gap:.7rem;font-size:.72rem;font-weight:800;
+  letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--accent))}
+.rp-n i{flex:1;height:1px;background:var(--border-hairline);font-style:normal}
+.rp h3{font-size:clamp(1.5rem,2.3vw,2rem);color:hsl(var(--foreground))}
+.rp p{font-size:.88rem;color:hsl(var(--muted-foreground));max-width:34ch}
+.rp-t{align-self:start;justify-self:start;margin-top:.3rem;font-size:.72rem;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;color:hsl(var(--foreground));
+  padding:.42em .9em;border-radius:999px;box-shadow:inset 0 0 0 1px var(--border-hairline)}
+.rit-bar{max-width:var(--maxw);margin:1.2rem auto 0;padding-inline:var(--gut)}
+.rit-bar i{display:block;height:2px;background:var(--border-hairline);position:relative;
+  overflow:hidden;border-radius:2px}
+.rit-bar i::after{content:"";position:absolute;inset:0;background:hsl(var(--accent));
+  transform-origin:0 50%;transform:scaleX(var(--rp,.12))}
+.rit-hint{font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+  color:hsl(var(--muted-foreground))}
+/* the hint names the gesture the visitor has: a swipe on touch, a sideways
+   scroll with a mouse; where the row is pinned it pans with the page and
+   the hint is hidden (below) */
+.rit-hint-fine{display:none}
+@media (pointer:fine){.rit-hint-touch{display:none}.rit-hint-fine{display:inline}}
+@supports (animation-timeline:view()){
+  @media (min-width:1000px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+    .ritual{height:200vh;view-timeline-name:--rit;view-timeline-axis:block}
+    .rit-pin{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;
+      justify-content:center;overflow:clip;padding-block:0}
+    .rit-track{overflow:visible;width:max-content;flex:none;padding-bottom:0;
+      animation:pan linear both;animation-timeline:--rit;
+      animation-range:contain 0% contain 100%}
+    @keyframes pan{
+      from{transform:translate3d(0,0,0)}
+      to{transform:translate3d(calc(-100% + 100vw - var(--gut) * 2),0,0)}
+    }
+    /* pinned, a card has to fit the screen with the heading above it:
+       a square photograph, and the card narrows on a short screen */
+    .rp{width:clamp(280px,min(24vw,calc(100svh - 25rem)),360px)}
+    .rp .fr{aspect-ratio:1}
+    .rp-body{padding:1.1rem 1.25rem 1.3rem}
+    .rit-bar i::after{transform:scaleX(0);animation:panBar linear both;
+      animation-timeline:--rit;animation-range:contain 0% contain 100%}
+    @keyframes panBar{to{transform:scaleX(1)}}
+    .rit-hint{display:none}
+  }
+}
+
+/* ═══ FOUNDER — a lead section, on the olive anchor ═════════════════════ */
+.founder{position:relative}
+.founder::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(58% 44% at 76% 22%,hsl(var(--accent) / .12),transparent 70%)}
+.fd{display:grid;gap:clamp(2.4rem,5vw,4.4rem);align-items:center;position:relative}
+@media (min-width:960px){.fd{grid-template-columns:.85fr 1.15fr}}
+.fd-port{position:relative;width:100%}
+/* one column on a tablet: the portrait is a portrait, not the whole screen */
+@media (max-width:959px){.fd-port{max-width:26rem}}
+.fd-port .fr{aspect-ratio:4/5;border-radius:var(--r-lg);box-shadow:var(--sh-d)}
+.fd-port .fr img{filter:saturate(.82) contrast(1.03)}
+.fd-leaf{position:absolute;right:-6%;bottom:-7%;width:38%;max-width:190px;
+  border-radius:var(--r-md);overflow:hidden;box-shadow:var(--sh-d);
+  animation:float 9s var(--ease) infinite alternate}
+@keyframes float{from{transform:translate3d(0,0,0) rotate(-2deg)}
+  to{transform:translate3d(0,-14px,0) rotate(2deg)}}
+.fd-badge{position:absolute;left:-4%;top:6%;display:grid;gap:.1rem;padding:.9em 1.2em;
+  border-radius:var(--r-md);background:hsl(var(--primary));color:hsl(var(--primary-foreground));
+  box-shadow:var(--sh-d);animation:float 11s .5s var(--ease) infinite alternate}
+.fd-badge b{font-family:Fraunces,serif;font-size:1.5rem;line-height:1}
+.fd-badge span{font-size:.7rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+  color:hsl(var(--primary-foreground) / .78)}
+.quote{font-family:Fraunces,serif;font-weight:300;letter-spacing:-.026em;
+  font-size:clamp(1.5rem,3.2vw,2.7rem);line-height:1.16;color:hsl(var(--foreground));
+  margin:1.4rem 0 0}
+.quote w{display:inline-block;opacity:.3;transition:opacity .5s var(--ease)}
+.quote w.lit{opacity:1}
+@supports (animation-timeline:view()){
+  @media (prefers-reduced-motion:no-preference){
+    .quote{view-timeline-name:--q}
+    .quote w{opacity:.3;animation:lit linear both;animation-timeline:--q;
+      /* the last word is lit by about a third of the way through, so the
+         quote is fully read before the section reaches the middle */
+      animation-range-start:cover calc(4% + var(--i) * .55%);
+      animation-range-end:cover calc(13% + var(--i) * .55%)}
+    @keyframes lit{to{opacity:1}}
+  }
+}
+.fd-attr{display:flex;align-items:center;gap:1rem;margin-top:1.8rem}
+.fd-attr b{font-size:.95rem;font-weight:800;color:hsl(var(--foreground))}
+.fd-attr span{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.fd-attr .rule{width:44px;height:1px;background:var(--border-hairline)}
+
+/* ═══ WAITLIST — the one action, as a lead section ══════════════════════
+   It was the shortest section on the page, a card inside a band at 89% of
+   the scroll. It now comes straight after the founder, takes a screen of
+   its own, and its heading is the largest on the page after the hero's. */
+.join{display:grid;gap:clamp(2.4rem,5vw,4rem);align-items:center}
+@media (min-width:960px){.join{grid-template-columns:1.05fr .95fr;gap:clamp(3rem,6vw,6rem)}}
+.join-h{font-size:clamp(2.6rem,6.2vw,5.4rem);line-height:.98;letter-spacing:-.034em}
+.join-h em{color:hsl(var(--accent))}
+.join-say{margin-top:1.4rem;max-width:44ch;color:hsl(var(--muted-foreground))}
+.join-list{list-style:none;margin:1.8rem 0 0;padding:0;display:grid;gap:.7rem}
+.join-list li{display:flex;gap:.8rem;align-items:flex-start;font-size:.95rem;
+  color:hsl(var(--foreground))}
+.join-list svg{flex:none;margin-top:.32em;color:hsl(var(--accent))}
+.join-card{padding:clamp(1.6rem,3.4vw,2.8rem);gap:1.1rem;box-shadow:var(--sh-d)}
+.join-card .h-sm,.join-card .join-date b{color:hsl(var(--foreground))}
+.join-card .card-description,.join-card .join-date{color:hsl(var(--muted-foreground))}
+.join-card .h-sm{font-size:clamp(1.3rem,2vw,1.6rem)}
+.join-card .card-description{margin-top:-.4rem}
+.join-date{display:flex;align-items:baseline;gap:.8rem;padding-top:1.1rem;
+  border-top:1px solid var(--border-hairline);font-size:.8rem;color:hsl(var(--muted-foreground))}
+.join-date{flex-wrap:wrap}
+.join-date b{font-family:Fraunces,serif;font-weight:300;font-size:1.5rem;color:hsl(var(--foreground));
+  white-space:nowrap}
+
+/* ═══ THE DIFFERENCE — four equal claims, so a grid ═════════════════════
+   The build stacked them as sticky cards that shrank under each other:
+   3,100px at tablet width for four short paragraphs. They are equivalent,
+   so they sit as equals. */
+.deck{display:grid;gap:clamp(1rem,2vw,1.6rem)}
+@media (min-width:1024px){.deck{grid-template-columns:1fr 1fr}}
+.dcard{overflow:hidden;box-shadow:var(--sh);grid-template-columns:1fr;gap:0;padding:0}
+.dcard .fr{border-radius:0;aspect-ratio:2/1}
+/* tablet: one column, so each card runs sideways and stays short */
+@media (min-width:620px) and (max-width:1023px){
+  .dcard{grid-template-columns:.9fr 1.1fr;align-items:stretch}
+  .dcard .fr{aspect-ratio:auto;height:100%;min-height:15rem}
+  /* a portrait photograph must not set the card's height: the copy does */
+  .dcard .fr img{position:absolute;inset:0}
+}
+.dcard-body{padding:clamp(1.4rem,2.6vw,2.2rem);display:grid;gap:.75rem;align-content:start}
+.dcard-body h3{font-size:clamp(1.45rem,2.2vw,1.95rem)}
+.dcard-body p{color:hsl(var(--muted-foreground));font-size:.95rem;max-width:46ch}
+.dcard-n{font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;
+  color:hsl(var(--accent))}
+.dtags{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.3rem}
+.dtags .badge{font-size:.72rem}
+
+/* ═══ THE ROOM AND THE NAIL — one chapter ═══════════════════════════════
+   What is in the air (the lens) and what is on the nail (the six layers)
+   are the two questions a pregnant guest asks, so they are one chapter
+   with two parts, not two sections on the same ground. */
+@property --lx{syntax:'<percentage>';inherits:true;initial-value:50%}
+@property --ly{syntax:'<percentage>';inherits:true;initial-value:46%}
+.lens-wrap{margin:0;position:relative;border-radius:var(--r-lg);overflow:hidden;
+  box-shadow:var(--sh-d);touch-action:pan-y;cursor:none;
+  --lx:50%;--ly:46%;--lr:clamp(88px,14vw,170px)}
+.lens-stage{position:relative;border-radius:inherit;overflow:hidden}
+.lens-stage>.fr{border-radius:inherit;aspect-ratio:4/3}
+.lens-haze,.lens-chems{border-radius:inherit;overflow:hidden}
+@media (min-width:900px){.lens-stage>.fr{aspect-ratio:16/9}}
+.lens-haze{position:absolute;inset:0;pointer-events:none;
+  -webkit-mask-image:radial-gradient(circle at var(--lx) var(--ly),
+    transparent 0 var(--lr),hsl(var(--foreground)) calc(var(--lr) + 76px));
+  mask-image:radial-gradient(circle at var(--lx) var(--ly),
+    transparent 0 var(--lr),hsl(var(--foreground)) calc(var(--lr) + 76px))}
+.lens-haze img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  filter:sepia(.5) saturate(.55) contrast(1.06) brightness(.9) blur(1.5px)}
+/* a warm, light haze in the ground's own colour — the names sit in it */
+.lens-haze::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,hsl(var(--background) / .55),hsl(var(--muted) / .7)),
+    radial-gradient(60% 50% at 30% 20%,hsl(var(--card) / .35),transparent 60%)}
+.lens-chems{position:absolute;inset:0;z-index:2;pointer-events:none}
+.lens-chems b{position:absolute;left:var(--l);top:var(--t);font-family:Fraunces,serif;font-weight:300;
+  font-size:clamp(.95rem,2.1vw,1.7rem);letter-spacing:-.02em;
+  color:hsl(var(--foreground));text-shadow:0 0 14px hsl(var(--background) / .9);
+  white-space:nowrap;text-decoration:line-through;text-decoration-thickness:1px;
+  animation:float 8s var(--ease) infinite alternate;animation-delay:var(--fd,0s)}
+.lens-ring{position:absolute;top:var(--ly);left:var(--lx);width:calc(var(--lr) * 2);
+  height:calc(var(--lr) * 2);margin:calc(var(--lr) * -1) 0 0 calc(var(--lr) * -1);
+  border-radius:50%;pointer-events:none;z-index:3;
+  box-shadow:inset 0 0 0 1px hsl(var(--foreground) / .45),0 0 60px 12px hsl(var(--background) / .35)}
+.lens-ring::after{content:"CLEAN AIR";position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);font-size:.72rem;font-weight:800;letter-spacing:.18em;
+  color:hsl(var(--foreground));opacity:.72}
+.lens-legend{position:absolute;left:1rem;bottom:1rem;z-index:4;display:flex;
+  flex-wrap:wrap;gap:.5rem}
+.lens-legend span{padding:.5em 1em;border-radius:999px;font-size:.72rem;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:hsl(var(--foreground));
+  background:hsl(var(--card) / .72);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+@media (pointer:coarse){.lens-wrap{cursor:default}.lens-ring::after{content:"DRAG"}}
+/* a phone frame is too small for six words, the ring label and a legend:
+   three words in the corners the ring's centre never reaches, and the
+   legend under the photograph instead of over it */
+@media (max-width:699px){
+  .lens-chems b{display:none}
+  .lens-chems b.keep{display:block;left:var(--nl);top:var(--nt)}
+  .lens-legend{position:static;padding:.85rem 0 0;gap:.4rem}
+  .lens-wrap{overflow:visible;border-radius:0;box-shadow:none}
+  .lens-stage{border-radius:var(--r-lg);box-shadow:var(--sh-d)}
+}
+/* over moving photography on a phone, a blurred backdrop costs a frame per
+   scrolled pixel and buys nothing: an opaque plate instead */
+@media (pointer:coarse){
+  .mani-cap,.lens-legend span{backdrop-filter:none;-webkit-backdrop-filter:none;
+    background:hsl(var(--card) / .92)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .lens-wrap{animation:lensDrift 17s var(--ease) infinite alternate}
+  .lens-wrap.live{animation:none}
+  @keyframes lensDrift{
+    0%{--lx:26%;--ly:34%}
+    35%{--lx:62%;--ly:64%}
+    70%{--lx:78%;--ly:30%}
+    100%{--lx:38%;--ly:58%}
+  }
+}
+/* the lens and the visit row take focus (both are keyboard-operable), but
+   the system's focus rule covers only a, button, input, summary and label */
+.lens-wrap:focus-visible,.rit-track:focus-visible{outline:2px solid hsl(var(--ring));
+  outline-offset:4px}
+.lens-uses{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;
+  margin-top:clamp(1rem,2vw,1.4rem)}
+.lens-uses .mono{margin-right:.35rem}
+/* labels at the floor: the system's .mono is .68rem (10.9px) */
+.lens-uses .mono,.na-free .mono,.addons .mono,.na-cap{font-size:.72rem}
+.home-sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* ── the six layers ── */
+.na{display:grid;gap:clamp(2.4rem,5vw,4rem)}
+@media (min-width:1000px){.na{grid-template-columns:1fr .9fr;align-items:center}}
+.na-list{display:grid;gap:.2rem;margin:0;padding:0;list-style:none}
+.na-item{border-bottom:1px solid hsl(var(--border) / .55);border-radius:var(--radius-md);
+  transition:background .45s var(--ease)}
+.na-item.on{background:hsl(var(--card))}
+.na-row{display:grid;grid-template-columns:auto 1fr;gap:1.1rem;width:100%;text-align:left;
+  background:none;border:0;padding:.95rem .9rem;border-radius:var(--radius-md);
+  color:inherit;font:inherit;cursor:pointer;align-items:baseline;
+  transition:color .45s var(--ease)}
+.na-n{font-size:.72rem;font-weight:800;letter-spacing:.2em;
+  color:hsl(var(--muted-foreground));transition:color .45s var(--ease)}
+.na-name{font-family:Fraunces,serif;font-weight:300;
+  font-size:clamp(1.15rem,1.9vw,1.5rem);line-height:1.15;display:block}
+.na-vi{display:block;font-family:Manrope,sans-serif;font-size:.7rem;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;
+  color:hsl(var(--muted-foreground));margin-top:.4em}
+.na-item.on .na-n{color:hsl(var(--accent))}
+@media (pointer:fine){.na-item:not(.on):hover{background:hsl(var(--card) / .6)}}
+.na-row:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.na-panel{padding:0 .9rem 1.1rem 2.9rem}
+.na-panel[hidden]{display:none}
+.na-say{margin:0;max-width:46ch;font-size:.9rem;line-height:1.6;color:hsl(var(--muted-foreground))}
+.na-free{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.85rem 0 0}
+.na-free .mono{margin-right:.2rem;color:hsl(var(--muted-foreground))}
+.na-free s{text-decoration-thickness:1px;text-underline-offset:2px}
+/* sized in one direction only: the column gives the photograph its width,
+   its ratio its height (stretch made WebKit resolve the column at 21px) */
+.na-fig{position:relative;margin:0;display:grid;
+  grid-template-columns:auto minmax(0,1fr);gap:clamp(1rem,2vw,1.6rem);align-items:start}
+.na-core{display:flex;flex-direction:column;gap:5px;align-self:stretch;
+  width:clamp(.85rem,1.5vw,1.15rem)}
+/* the resting bands dim their fill, not themselves, so the 01–06 labels
+   beside them keep their own contrast */
+.na-band{position:relative;flex:1;border-radius:999px;
+  background:var(--pl-rest,var(--pl));
+  box-shadow:inset 0 0 0 1px hsl(var(--foreground) / .1);
+  transition:flex-grow .55s var(--ease),background .45s var(--ease),box-shadow .45s var(--ease)}
+.na-band.on{flex-grow:3.4;background:var(--pl);
+  box-shadow:inset 0 0 0 1px hsl(var(--foreground) / .1),0 0 0 1px hsl(var(--ring) / .75)}
+.na-band i{position:absolute;right:calc(100% + .7rem);top:50%;translate:0 -50%;
+  font-style:normal;font-size:.72rem;font-weight:800;letter-spacing:.14em;
+  color:hsl(var(--muted-foreground));transition:color .45s var(--ease)}
+.na-band.on i{color:hsl(var(--accent))}
+.na-shot{position:relative;width:100%;align-self:start;
+  border-radius:var(--radius-lg);overflow:hidden;aspect-ratio:4 / 5;background:hsl(var(--card))}
+@media (min-width:620px) and (max-width:999px){.na-shot{aspect-ratio:4 / 3}}
+.na-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:0;scale:1.05;transition:opacity .7s var(--ease),scale 1.2s var(--ease)}
+.na-shot img.on{opacity:1;scale:1}
+.na-shot::after{content:"";position:absolute;inset-inline:0;bottom:0;height:38%;
+  background:linear-gradient(transparent,hsl(var(--card) / .86));pointer-events:none}
+.na-cap{position:absolute;left:1.1rem;bottom:.95rem;z-index:2;color:hsl(var(--foreground))}
+.na-note{margin-top:clamp(2.6rem,5vw,4rem);padding:clamp(1.6rem,3.4vw,2.8rem);
+  display:grid;gap:clamp(1.4rem,3vw,2.6rem);box-shadow:var(--sh)}
+@media (min-width:960px){.na-note{grid-template-columns:.9fr 1.1fr;align-items:start}}
+.na-note-h{font-size:clamp(1.6rem,2.8vw,2.3rem)}
+.na-note-say{margin-top:.8rem;color:hsl(var(--muted-foreground));max-width:40ch}
+.na-note ul{margin:0;padding:0;list-style:none;display:grid;gap:.9rem}
+.na-note li{display:grid;grid-template-columns:auto 1fr;gap:.85rem;
+  font-size:.9rem;line-height:1.6;color:hsl(var(--muted-foreground))}
+.na-note li b{font-weight:700;color:hsl(var(--foreground))}
+.na-note li::before{content:"";width:6px;height:6px;border-radius:999px;
+  background:hsl(var(--accent));margin-top:.55em}
+@media (prefers-reduced-motion:reduce){
+  .na-band{transition:flex-grow .01s linear,background .01s linear}
+  .na-shot img{transition:opacity .2s linear;scale:1}
+}
+
+/* ═══ MENU AND MEMBERSHIP — one chapter, three parts ════════════════════
+   The build spent four sections and ~4,100px on this: the menu, a drag
+   rail of bundles, a "build your ritual" booking tool, and a membership
+   slider. The tool offered booking that does not exist and priced fourteen
+   services the studio's menu does not have, so it is gone; the other three
+   are parts of one chapter, read off src/data/menu.ts. */
+.mlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--border-hairline)}
+.mrow{border-bottom:1px solid var(--border-hairline);position:relative}
+.mrow-in{display:grid;grid-template-columns:1fr auto;gap:1rem 1.6rem;align-items:center;
+  padding:clamp(1.1rem,2.2vw,1.6rem) 0;position:relative;z-index:1}
+.mrow-in>*{transition:transform .3s var(--ease)}
+.mrow::after{content:"";position:absolute;inset:0;background:hsl(var(--card));z-index:0;
+  border-radius:var(--radius-md);transform:scaleY(0);transform-origin:50% 100%;
+  transition:transform .55s var(--ease)}
+@media (pointer:fine){
+  .mrow:hover::after{transform:scaleY(1)}
+  .mrow:hover .m-t{transform:translateX(clamp(.8rem,2vw,1.6rem))}
+  .mrow:hover .m-meta{transform:translateX(calc(clamp(.8rem,2vw,1.6rem) * -1))}
+}
+.m-t{display:grid;gap:.4rem}
+.m-t h3{font-family:Fraunces,serif;font-weight:300;letter-spacing:-.024em;line-height:1.05;
+  font-size:clamp(1.45rem,2.8vw,2.3rem)}
+.m-d{font-size:.88rem;color:hsl(var(--muted-foreground));max-width:58ch}
+.m-meta{display:flex;align-items:center;gap:1rem;justify-self:end;text-align:right}
+.m-meta b{font-family:Fraunces,serif;font-weight:300;font-size:clamp(1.4rem,2.4vw,2rem);line-height:1}
+.m-meta small{display:block;font-size:.72rem;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:hsl(var(--muted-foreground));margin-top:.35rem}
+.m-thumb{width:64px;height:64px;border-radius:12px;overflow:hidden;flex:none;background:hsl(var(--muted))}
+.m-thumb img{width:100%;height:100%;object-fit:cover}
+@media (min-width:900px) and (pointer:fine){.m-thumb{display:none}}
+@media (max-width:620px){
+  .mrow-in{grid-template-columns:1fr;gap:.8rem}
+  .m-meta{justify-self:start;text-align:left}
+}
+#mfloat{position:fixed;top:0;left:0;z-index:94;width:clamp(200px,17vw,290px);
+  aspect-ratio:4/5;border-radius:var(--r-md);overflow:hidden;pointer-events:none;
+  display:none;box-shadow:var(--sh-d);
+  /* position on the untransitioned transform (home.js eases it toward the
+     pointer); the grow on its own `scale`, so it can transition without
+     dragging the position along */
+  transform:translate3d(var(--fx,-999px),var(--fy,-999px),0) translate(-50%,-50%)
+    rotate(var(--fr,-5deg));
+  scale:var(--fs,.95);opacity:var(--fo,0);
+  transition:opacity .25s var(--ease),scale .25s var(--ease)}
+#mfloat img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;
+  transform:scale(1.08);transition:opacity .45s var(--ease),transform .8s var(--ease)}
+#mfloat img.on{opacity:1;transform:none}
+@media (min-width:900px) and (pointer:fine){
+  @media (prefers-reduced-motion:no-preference){#mfloat{display:block}}
+}
+.addons{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin-top:clamp(1.6rem,3vw,2.2rem)}
+.addons .mono{margin-right:.4rem}
+
+/* ── sessions: a price list, not a rail of photographs ── */
+.sess{display:grid;gap:clamp(1.6rem,3vw,2.4rem)}
+@media (min-width:960px){.sess{grid-template-columns:1fr 1fr;gap:clamp(2rem,4vw,3.4rem)}}
+.sess-group h4{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;
+  font-family:Manrope,sans-serif;font-size:.7rem;font-weight:800;letter-spacing:.18em;
+  text-transform:uppercase;color:hsl(var(--muted-foreground));padding-bottom:.8rem;
+  border-bottom:1px solid var(--border-hairline)}
+.sess-list{list-style:none;margin:0;padding:0}
+.sess-list li{display:grid;grid-template-columns:1fr auto;gap:.2rem 1.4rem;align-items:baseline;
+  padding:1rem 0;border-bottom:1px solid var(--border-hairline-2)}
+.sess-list b{font-family:Fraunces,serif;font-weight:300;font-size:1.3rem;letter-spacing:-.02em}
+.sess-list .pair{grid-column:1;font-size:.84rem;color:hsl(var(--muted-foreground))}
+.sess-list .px{grid-row:1 / span 2;grid-column:2;text-align:right;align-self:center}
+.sess-list .px b{display:block;font-size:1.5rem}
+.sess-list .px small{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:hsl(var(--muted-foreground))}
+
+/* ── membership: three tiers compared side by side ── */
+.tiers{display:grid;gap:1rem}
+@media (min-width:620px){.tiers{grid-template-columns:repeat(3,1fr)}}
+.tier{padding:clamp(1.4rem,2.6vw,2rem);gap:1rem;align-content:start;box-shadow:var(--sh)}
+.tier-name{font-size:.7rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;
+  color:hsl(var(--accent))}
+.tier-price{font-family:Fraunces,serif;font-weight:300;font-size:clamp(2.6rem,4.6vw,3.6rem);
+  line-height:.9;letter-spacing:-.03em}
+.tier-price small{font-family:Manrope,sans-serif;font-size:.8rem;font-weight:700;letter-spacing:.04em;
+  color:hsl(var(--muted-foreground))}
+.tier-credit{font-size:.84rem;color:hsl(var(--muted-foreground))}
+.tier ul{list-style:none;margin:0;padding:1rem 0 0;border-top:1px solid var(--border-hairline);
+  display:grid;gap:.55rem}
+.tier li{display:flex;gap:.7rem;align-items:flex-start;font-size:.88rem;color:hsl(var(--foreground))}
+.tier li::before{content:"";width:6px;height:6px;border-radius:50%;background:hsl(var(--accent));
+  flex:none;margin-top:.55em}
+.how{list-style:none;margin:clamp(2rem,4vw,3rem) 0 0;padding:0;display:grid;gap:1.2rem 2rem;
+  counter-reset:st}
+@media (min-width:720px){.how{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:1100px){.how{grid-template-columns:repeat(4,1fr)}}
+.how li{counter-increment:st;display:grid;gap:.35rem;padding-top:1rem;
+  border-top:1px solid var(--border-hairline)}
+.how li::before{content:"0" counter(st);font-size:.72rem;font-weight:800;letter-spacing:.16em;
+  color:hsl(var(--accent))}
+.how b{font-size:.98rem}
+.how span{font-size:.86rem;color:hsl(var(--muted-foreground))}
+
+/* ═══ CAREERS — its own door, to /recruit ═══════════════════════════════ */
+.car{display:grid;gap:clamp(1.8rem,3.6vw,3.2rem)}
+@media (min-width:960px){.car{grid-template-columns:1fr 1fr;align-items:center}}
+.car-grid{display:grid;gap:1rem;margin-top:clamp(1.8rem,3.4vw,2.6rem)}
+/* auto-fit, not three fixed columns: in the half-width column at 1024 a
+   fixed third was 110px and every card wrapped to seven lines */
+.car-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr))}
+/* hairline columns, as /recruit's .rc-card: three short benefits read as a
+   list, and boxed cards at 1440 broke two-and-one */
+@media (min-width:1200px){.car-grid{grid-template-columns:repeat(3,1fr);gap:1.6rem}}
+.car-card.card{background:none;box-shadow:none;border-radius:0;padding:1.1rem 0 0;
+  gap:.45rem;align-content:start;border-top:1px solid var(--border-hairline)}
+.car-card .card-title{font-size:.94rem}
+.car-card .card-description{font-size:.84rem}
+.car-cta{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:clamp(1.8rem,3.4vw,2.6rem)}
+.car-shots{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.car-shots .fr:nth-child(1){aspect-ratio:3/4}
+.car-shots .fr:nth-child(2){aspect-ratio:3/4;margin-top:2.2rem}
+/* below two columns the photographs lead and run wide, so the button is
+   the last thing in the section rather than stranded above two pictures */
+@media (max-width:959px){
+  .car-shots{order:-1}
+  .car-shots .fr:nth-child(1),.car-shots .fr:nth-child(2){aspect-ratio:4/3;margin-top:0}
+}
+
+/* ═══ CLOSING STRIP — the waitlist, once more, before the footer ════════ */
+.close{display:grid;gap:1.4rem;justify-items:center;text-align:center}
+.close h2{font-size:clamp(2rem,4.4vw,3.6rem)}
+.close p{color:hsl(var(--muted-foreground));max-width:44ch}
+
+/* ═══ the phone's floating call to action ═══════════════════════════════ */
+.fab{position:fixed;left:var(--gut);right:var(--gut);bottom:max(14px,env(safe-area-inset-bottom));
+  z-index:97;display:none;opacity:0;transform:translate3d(0,120%,0);
+  transition:opacity .4s var(--ease-soft),transform .4s var(--ease-soft)}
+.fab:not(.on){transition-duration:.2s}
+.fab .btn{width:100%}
+.fab.on{opacity:1;transform:none}
+@media (max-width:619px){.fab{display:block}}
+
+@media (prefers-reduced-motion:reduce){
+  .hero-h .ln>span{transform:none!important;animation:none!important}
+  :is(.hero-in>.eyebrow,.hero-say,.hero-cta,.scrollcue){opacity:1!important;animation:none!important}
+  .hero-shot img{animation:none!important}
+  .quote w{opacity:1!important}
+  .mani-stack img.on{clip-path:none}
+}
+
+/* ═══ PROMISES, option C — arched photo centre, seven promises around it ═══
+   <1000px: photo, then a 2-col list. >=1000px: .pc-list is display:contents so the
+   li are grid items placed by --a; curve = .pc-pt--out margin (never transform on
+   the li: [data-r] owns it). Hover is on .pc-ring (own translate/rotate props). */
+.pc-head{max-width:44ch;margin:0 auto clamp(2.4rem,5vw,3.6rem);text-align:center}
+.pc-fig{position:relative;max-width:18rem;margin:0 auto clamp(2rem,5vw,2.8rem);aspect-ratio:3/4;border-radius:999px 999px var(--radius-md) var(--radius-md);overflow:hidden;background:hsl(var(--muted))}
+.pc-fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pc-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem 1.2rem;list-style:none;margin:0;padding:0}
+.pc-pt{display:grid;justify-items:center;align-content:start;text-align:center;max-width:15rem;margin-inline:auto;min-width:0}
+@media (max-width:999px){.pc-pt:last-child:nth-child(odd){grid-column:1 / -1}}
+.pc-ring{display:grid;place-items:center;width:4.75rem;height:4.75rem;border-radius:50%;background:hsl(var(--card));color:hsl(var(--accent));box-shadow:inset 0 0 0 1px var(--border-hairline),var(--shadow-md);transition:background-color .35s var(--ease),color .35s var(--ease),translate .45s var(--ease),box-shadow .45s var(--ease)}
+.pc-ring svg{width:2.4rem;height:2.4rem;transition:rotate .5s var(--ease)}
+.pc-name{margin:.9rem 0 0;font:400 clamp(1.05rem,1.3vw,1.25rem)/1.2 Fraunces,"Iowan Old Style",Georgia,serif;letter-spacing:0;font-variation-settings:"opsz" 36;color:hsl(var(--foreground))}
+.pc-say{margin:.25rem 0 0;max-width:18ch;font-size:.84rem;line-height:1.45;color:hsl(var(--muted-foreground))}
+@media (min-width:1000px){
+  .pc{display:grid;grid-template-columns:1fr minmax(16rem,20rem) 1fr;grid-template-areas:"a fig e" "b fig f" "c fig g" ". d .";column-gap:clamp(2rem,5vw,4.5rem);row-gap:clamp(1.4rem,2.6vw,2.2rem);align-items:center;max-width:62rem;margin-inline:auto}
+  .pc-fig{grid-area:fig;align-self:stretch;height:100%;aspect-ratio:auto;min-height:26rem;max-width:none;margin:0}
+  .pc-list{display:contents}
+  .pc-pt{grid-area:var(--a);margin-inline:0}
+  .pc-pt--l{justify-self:end}
+  .pc-pt--r{justify-self:start}
+  .pc-pt--c{justify-self:center;margin-top:-.6rem}
+  .pc-pt--l.pc-pt--out{margin-right:2.2rem}
+  .pc-pt--r.pc-pt--out{margin-left:2.2rem}
+}
+@media (pointer:fine){
+  .pc-pt:hover .pc-ring{background:hsl(var(--accent));color:hsl(var(--accent-foreground));box-shadow:inset 0 0 0 1px var(--border-hairline),0 14px 30px -18px hsl(var(--foreground) / .45)}
+}
+@media (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .pc-pt:hover .pc-ring{translate:0 -4px}
+  .pc-pt:hover .pc-ring svg{rotate:-8deg}
+}

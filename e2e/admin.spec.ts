@@ -95,7 +95,7 @@ test.describe("auth gate", () => {
 		);
 	});
 
-	for (const path of ["/admin", "/admin/recruit", "/admin/waitlist", "/admin/mail"]) {
+	for (const path of ["/admin", "/admin/recruit", "/admin/waitlist", "/admin/waitlist.csv", "/admin/mail"]) {
 		test(`unauthenticated ${path} is not served`, async ({ request }) => {
 			const res = await request.get(path, { maxRedirects: 0 });
 			expect(res.status()).toBe(302);
@@ -374,4 +374,87 @@ test.describe("email dashboard (folded in from notify)", () => {
 			await expect(page).toHaveURL(new RegExp(`/admin/mail/${sub}$`));
 		});
 	}
+});
+
+/** Sign up a waitlist member through the real endpoint so the view has a row. */
+async function seedWaitlist(request: APIRequestContext, source: string): Promise<string> {
+	const email = e2eEmail();
+	const res = await request.post("/api/waitlist", {
+		data: { email, source, "cf-turnstile-response": "e2e-placeholder" },
+		// A fresh address per seed: /api/waitlist allows 5 signups per IP per 10 minutes.
+		headers: { "CF-Connecting-IP": `10.77.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}` },
+	});
+	expect(res.status()).toBe(200);
+	return email;
+}
+
+test.describe("waitlist view and CSV", () => {
+	test("the table has the new columns and the filters narrow the rows", async ({ page, request }) => {
+		const email = await seedWaitlist(request, "e2e-wlview");
+		await login(page);
+		await page.goto("/admin/waitlist");
+
+		const heads = await page.locator("#wl-table thead th").allTextContents();
+		for (const h of ["Joined", "Email", "First name", "Interests", "Postcode", "Source", "Channel", "Referred by", "Referrals", "Email status"]) {
+			expect(heads.map((t) => t.trim())).toContain(h);
+		}
+
+		const row = page.locator("#wl-table tbody.wl-group", { hasText: email });
+		await expect(row).toHaveCount(1);
+		await expect(row).toHaveAttribute("data-source", "e2e-wlview");
+
+		// Source filter shows only that source.
+		await page.selectOption("#f-source", "e2e-wlview");
+		await expect(row).toBeVisible();
+		const visibleSources = await page
+			.locator("#wl-table tbody.wl-group:not(.row-hidden)")
+			.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.source));
+		expect(visibleSources.every((v) => v === "e2e-wlview")).toBe(true);
+
+		// "Expecting" shows only rows that chose it (none of the seeded row's).
+		await page.click('button[onclick="resetFilters()"]');
+		await page.selectOption("#f-interest", "expecting");
+		const interests = await page
+			.locator("#wl-table tbody.wl-group:not(.row-hidden)")
+			.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.interests ?? ""));
+		expect(interests.every((v) => v.split(" ").includes("expecting"))).toBe(true);
+		await expect(row).toBeHidden();
+
+		// "Has referrals" shows only rows with a count above zero.
+		await page.click('button[onclick="resetFilters()"]');
+		await page.check("#f-refs");
+		const refs = await page
+			.locator("#wl-table tbody.wl-group:not(.row-hidden)")
+			.evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.refs)));
+		expect(refs.every((n) => n > 0)).toBe(true);
+	});
+
+	test("the CSV is an attachment with a header row and no token column", async ({ page, request }) => {
+		const email = await seedWaitlist(request, "e2e-wlcsv");
+		await login(page);
+
+		const res = await page.request.get("/admin/waitlist.csv");
+		expect(res.status()).toBe(200);
+		expect(res.headers()["content-type"]).toContain("text/csv");
+		expect(res.headers()["content-disposition"]).toMatch(/^attachment; filename="waitlist-.*\.csv"$/);
+
+		const body = (await res.text()).replace(/^\uFEFF/, "");
+		const [header, ...rest] = body.split(/\r?\n/);
+		expect(header).toBe(
+			"Joined,Email,First name,Interests,Postcode,Source,Channel,Referred by,Referrals,Email status",
+		);
+		expect(header.toLowerCase()).not.toMatch(/token|unsubscribe/);
+		const mine = rest.find((l) => l.includes(email));
+		expect(mine).toBeTruthy();
+		expect(mine).toContain("e2e-wlcsv");
+	});
+
+	test("the CSV redirects to login when the session is forged", async ({ request }) => {
+		const res = await request.get("/admin/waitlist.csv", {
+			headers: { cookie: `cureva_admin_session=${Date.now() + 86_400_000}.bogus` },
+			maxRedirects: 0,
+		});
+		expect(res.status()).toBe(302);
+		expect(res.headers().location).toBe("/admin/login");
+	});
 });

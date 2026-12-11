@@ -1,0 +1,115 @@
+---
+/**
+ * The member's own link, shown after a signup (B13).
+ *
+ * With `url` the block is rendered whole (the JavaScript-off page, where the
+ * server found the member by their cv_wl cookie). Without it the block is
+ * rendered `hidden` and WaitlistForm's script fills it from the signup
+ * response through `window.cvShareFill`.
+ *
+ * The message carries the link and nothing else. A reward sentence appears
+ * only when OFFER.referralReward is set. Every channel carries
+ * `data-ev="referral_share"` and the channel as `data-ev-m`.
+ */
+import { OFFER } from "../../data/offer";
+
+interface Props {
+	url?: string;
+	idPrefix?: string;
+}
+const { url, idPrefix = "wl" } = Astro.props;
+const head = `${idPrefix}ShareHead`;
+const field = `${idPrefix}ShareUrl`;
+const enc = encodeURIComponent;
+const reward = OFFER.referralReward;
+---
+
+<section class="share" data-share hidden={!url} aria-labelledby={head}>
+  <h3 class="share-h" id={head}>Share your link</h3>
+  <p class="share-lede">Know someone who’d like this? Send them your link.</p>
+  {reward && <p class="share-note">{reward}</p>}
+  <div class="share-row">
+    <label class="sr" for={field}>Your link</label>
+    <input class="share-url" id={field} type="text" readonly value={url ?? ""}
+      data-share-url spellcheck="false" autocomplete="off">
+    <button class="share-btn share-copy" type="button" data-share-copy
+      data-ev="referral_share" data-ev-m="copy">Copy</button>
+  </div>
+  <p class="sr" role="status" aria-live="polite" data-share-status></p>
+  <ul class="share-ch">
+    <li><a class="share-btn" data-share-ch="sms" data-ev="referral_share" data-ev-m="sms"
+      href={url ? `sms:?&body=${enc(url)}` : "#"}>Text</a></li>
+    <li><a class="share-btn" data-share-ch="whatsapp" data-ev="referral_share" data-ev-m="whatsapp"
+      href={url ? `https://wa.me/?text=${enc(url)}` : "#"} rel="noopener">WhatsApp</a></li>
+    <li><a class="share-btn" data-share-ch="email" data-ev="referral_share" data-ev-m="email"
+      href={url ? `mailto:?subject=${enc("Cure Và")}&body=${enc(url)}` : "#"}>Email</a></li>
+  </ul>
+</section>
+
+<style is:global>
+.share{display:grid;gap:.6rem;margin-top:1.1rem;font-weight:400}
+.share[hidden]{display:none}
+.share-h{font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:.95rem;font-weight:700;letter-spacing:0;margin:0;color:hsl(var(--foreground))}
+.share-lede{font-size:.84rem;margin:0;color:hsl(var(--muted-foreground))}
+.share-note{font-size:.84rem;margin:0;color:hsl(var(--muted-foreground))}
+.share-row{display:flex;gap:.5rem;align-items:stretch}
+.share-url{flex:1 1 auto;min-width:0;min-height:44px;font:inherit;font-size:.9rem;
+  padding:0 .8rem;border-radius:var(--radius-md);color:hsl(var(--foreground));
+  background:transparent;border:1px solid var(--border-hairline)}
+.share-url:focus{outline:0;border-color:hsl(var(--ring))}
+.share-btn{display:inline-flex;align-items:center;justify-content:center;
+  min-width:44px;min-height:44px;padding:0 1rem;font:inherit;font-size:.86rem;
+  font-weight:700;cursor:pointer;text-decoration:none;
+  border-radius:var(--radius-md);border:0;background:transparent;
+  color:hsl(var(--foreground));box-shadow:inset 0 0 0 1.4px var(--border-hairline);
+  transition:transform .2s ease-out,opacity .2s ease-out}
+.share-btn:hover{box-shadow:inset 0 0 0 1.4px hsl(var(--accent))}
+.share-btn:active{transform:scale(.97)}
+.share-btn:focus-visible,.share-url:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.share-ch{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
+@media (prefers-reduced-motion:reduce){.share-btn{transition:none}.share-btn:active{transform:none}}
+</style>
+
+<script is:inline>
+  (function () {
+    if (window.cvShareFill) return;
+    function enc(s) { return encodeURIComponent(s); }
+    window.cvShareFill = function (url, scope) {
+      (scope || document).querySelectorAll('[data-share]').forEach(function (box) {
+        box.querySelector('[data-share-url]').value = url;
+        var hrefs = {
+          sms: 'sms:?&body=' + enc(url),
+          whatsapp: 'https://wa.me/?text=' + enc(url),
+          email: 'mailto:?subject=' + enc('Cure Và') + '&body=' + enc(url),
+        };
+        box.querySelectorAll('[data-share-ch]').forEach(function (a) {
+          a.setAttribute('href', hrefs[a.getAttribute('data-share-ch')]);
+        });
+        box.hidden = false;
+      });
+    };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-share-copy]');
+      if (!b) return;
+      var box = b.closest('[data-share]');
+      var input = box.querySelector('[data-share-url]');
+      var status = box.querySelector('[data-share-status]');
+      var done = function (ok) {
+        var old = b.getAttribute('data-label') || b.textContent;
+        b.setAttribute('data-label', old);
+        b.textContent = ok ? 'Copied' : 'Press and hold to copy';
+        status.textContent = ok ? 'Link copied.' : 'Select the link and copy it.';
+        setTimeout(function () { b.textContent = old; }, 2000);
+      };
+      input.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(function () { done(true); }, function () {
+          var ok = false; try { ok = document.execCommand('copy'); } catch (x) {} done(ok);
+        });
+      } else {
+        var ok = false; try { ok = document.execCommand('copy'); } catch (x) {} done(ok);
+      }
+    });
+  })();
+</script>

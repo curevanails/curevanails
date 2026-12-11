@@ -1,0 +1,33 @@
+---
+/**
+ * Location — venue, address, a plain "Get directions" link (no embed: the
+ * system makes one external request only), parking and entrance. Each line
+ * renders only when its field is set; the whole section is hidden while the
+ * street address is unknown. Styles: src/styles/home-live.css.
+ */
+import { STUDIO, studioAddressLines } from "../../data/studio";
+
+interface Props {
+	ground?: "light" | "olive";
+}
+const { ground } = Astro.props;
+const show = !!STUDIO.address.street;
+const lines = studioAddressLines();
+const { mapsUrl, parking, entrance } = STUDIO;
+const cls = ["sec", ground === "light" && "on-light", ground === "olive" && "on-olive"].filter(Boolean).join(" ");
+---
+{show && (
+	<section class={cls} id="visit" aria-labelledby="locH">
+		<div class="wrap loc">
+			<h2 class="h-lg" id="locH" data-r>Find us in <em>{STUDIO.address.neighbourhood ?? STUDIO.address.locality}.</em></h2>
+			<div class="loc-body" data-r="fade" style="--d:100ms">
+				<address class="loc-addr">
+					{lines.map((l, i) => (i === 0 ? <b>{l}</b> : <span>{l}</span>))}
+				</address>
+				{parking && <p class="loc-note"><b>Parking</b> {parking}</p>}
+				{entrance && <p class="loc-note"><b>Entrance</b> {entrance}</p>}
+				{mapsUrl && <p class="loc-cta"><a class="btn btn--outline" href={mapsUrl} rel="noopener">Get directions</a></p>}
+			</div>
+		</div>
+	</section>
+)}

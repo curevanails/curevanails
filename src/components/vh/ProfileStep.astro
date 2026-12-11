@@ -1,0 +1,92 @@
+---
+/**
+ * Optional second step after a signup (B13): first name, interests, ZIP code.
+ *
+ * JavaScript off: a plain form post to /api/waitlist/profile; the cv_wl cookie
+ * authorises it and the endpoint 303s back with ?waitlist=profile-ok|error.
+ * JavaScript on: WaitlistForm's script posts JSON with the token from the
+ * signup response. Rendered `hidden` until then unless `visible` is set.
+ */
+import { INTERESTS } from "../../utils/waitlist-db";
+
+interface Props {
+	visible?: boolean;
+	/** Server-rendered after a failed no-JS save. */
+	error?: boolean;
+	/** Where Skip leads with scripting off. */
+	skipHref?: string;
+	idPrefix?: string;
+}
+const { visible = false, error = false, skipHref = Astro.url.pathname, idPrefix = "wl" } = Astro.props;
+const id = (n: string) => `${idPrefix}${n}`;
+---
+
+<section class="pf" data-profile hidden={!visible} aria-labelledby={id("Head")}>
+  <h3 class="pf-h" id={id("Head")}>Tell us a little more</h3>
+  <p class="pf-sub">Optional. It helps us plan what to open with.</p>
+  <form class="pf-form" method="post" action="/api/waitlist/profile" novalidate data-profile-form>
+    <p class="pf-msg bad" role="alert" data-profile-msg>{error && "We couldn’t save that. Check it and try again."}</p>
+    <div class="pf-field">
+      <label class="pf-label" for={id("Name")}>First name</label>
+      <input class="input" id={id("Name")} name="first_name" type="text" maxlength="60"
+        autocomplete="given-name">
+    </div>
+    <fieldset class="pf-set">
+      <legend class="pf-label">What interests you</legend>
+      <div class="pf-opts">
+        {INTERESTS.map((i) => (
+          <label class="pf-opt">
+            <input type="checkbox" name="interests" value={i.key}>
+            <span>{i.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <div class="pf-field">
+      <label class="pf-label" for={id("Zip")}>ZIP code</label>
+      <input class="input" id={id("Zip")} name="postcode" type="text" inputmode="numeric"
+        pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code">
+    </div>
+    <div class="pf-actions">
+      <button class="btn pf-save" type="submit">Save</button>
+      <a class="pf-skip" href={skipHref} data-profile-skip>Skip</a>
+    </div>
+  </form>
+</section>
+
+<style is:global>
+.pf{display:grid;gap:.5rem;margin-top:1.3rem;padding-top:1.1rem;font-weight:400;
+  border-top:1px solid var(--border-hairline)}
+.pf[hidden]{display:none}
+.pf-h{font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:.95rem;font-weight:700;letter-spacing:0;margin:0;color:hsl(var(--foreground))}
+.pf-sub{font-size:.84rem;margin:0;color:hsl(var(--muted-foreground))}
+.pf-form{display:grid;gap:.9rem;margin-top:.4rem}
+.pf-field{display:grid;gap:.3rem}
+.pf-label{font-size:.84rem;font-weight:700;color:hsl(var(--foreground));padding:0}
+.pf .input{min-height:44px;background:hsl(var(--card));border:1px solid var(--border-hairline);
+  border-radius:var(--radius-md);padding-inline:.8rem}
+.pf .input:focus{border-color:hsl(var(--ring))}
+.pf-set{border:0;margin:0;padding:0;min-width:0;display:grid;gap:.4rem}
+.pf-opts{display:flex;flex-wrap:wrap;gap:.5rem}
+.pf-opt{position:relative;display:inline-flex;align-items:center;min-height:44px;
+  min-width:44px;padding:0 1rem;border-radius:var(--radius-md);cursor:pointer;
+  font-size:.86rem;font-weight:700;color:hsl(var(--foreground));
+  box-shadow:inset 0 0 0 1.4px var(--border-hairline);
+  transition:opacity .2s ease-out}
+.pf-opt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pf-opt:has(input:checked){box-shadow:inset 0 0 0 2px hsl(var(--accent))}
+.pf-opt:has(input:checked) span::before{content:"\2713\00a0"}
+.pf-opt:has(input:focus-visible){outline:2px solid hsl(var(--ring));outline-offset:2px}
+.pf-actions{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center}
+.pf-save{min-height:44px}
+.pf-skip{display:inline-flex;align-items:center;min-height:44px;min-width:44px;
+  font-size:.86rem;font-weight:700;color:hsl(var(--muted-foreground));
+  text-decoration:underline;text-underline-offset:3px}
+.pf-skip:hover{color:hsl(var(--foreground))}
+.pf-skip:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.pf-msg{font-size:.8rem;margin:0;min-height:0}
+.pf-msg:empty{display:none}
+.pf-msg.bad{color:hsl(var(--destructive))}
+@media (prefers-reduced-motion:reduce){.pf-opt{transition:none}}
+</style>

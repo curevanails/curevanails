@@ -47,6 +47,11 @@ const { applyHref = "/recruit/apply" } = Astro.props;
 .rc-roles{display:grid;gap:.1rem;margin-top:.5rem}
 .rc-role{position:relative;border-top:1px solid var(--border-hairline);
   transition:padding-inline .5s var(--ease)}
+/* The hover nudge is a TRANSFORM on the summary's pieces, not padding on
+   the row: padding re-flows the whole list on every pointer pass. The title
+   steps in from the left and the meta + "+" from the right — the same
+   picture the padding drew, composited. */
+.rc-role-t,.rc-role-m,.rc-role-x{transition:translate .3s var(--ease)}
 .rc-role:last-child{border-bottom:1px solid var(--border-hairline)}
 .rc-role summary{display:grid;grid-template-columns:1fr auto auto;align-items:center;
   gap:.35rem 1.2rem;padding:1.35rem 0;cursor:pointer;list-style:none;
@@ -54,10 +59,13 @@ const { applyHref = "/recruit/apply" } = Astro.props;
 .rc-role summary::-webkit-details-marker{display:none}
 .rc-role::after{content:"";position:absolute;inset:0;z-index:0;background:hsl(var(--muted));
   transform:scaleY(0);transform-origin:50% 100%;transition:transform .45s var(--ease)}
-@media (pointer:fine){
+@media (hover:hover) and (pointer:fine){
   .rc-role:hover::after,.rc-role:focus-within::after{transform:scaleY(1)}
-  .rc-role:hover{padding-inline:var(--role-pad)}
+  .rc-role:not([open]):hover .rc-role-t{translate:var(--role-pad) 0}
+  .rc-role:not([open]):hover .rc-role-m,
+  .rc-role:not([open]):hover .rc-role-x{translate:calc(var(--role-pad) * -1) 0}
 }
+@media (prefers-reduced-motion:reduce){.rc-role-t,.rc-role-m,.rc-role-x{transition:none}}
 /* AN OPEN ROW IS A PANEL, so it keeps the ground and gains the inset. The
    inset is on the row, not on the summary, so the heading, the body copy and
    the bullet column all move together — putting it on the summary alone was
@@ -85,6 +93,8 @@ const { applyHref = "/recruit/apply" } = Astro.props;
 .rc-role-t{font-family:Fraunces,"Iowan Old Style",Georgia,serif;font-weight:300;
   font-size:clamp(1.3rem,2.4vw,1.9rem);line-height:1.1;letter-spacing:-.028em}
 .rc-role-m{white-space:nowrap}
+/* `.mono` is .68rem (10.9px) — under the floor for a line people read */
+.rc-role .rc-role-m{font-size:.74rem}
 .rc-role-x{width:14px;height:14px;flex:none;position:relative}
 .rc-role-x::before,.rc-role-x::after{content:"";position:absolute;left:0;right:0;top:50%;
   height:1.5px;background:currentColor;transition:transform .45s var(--ease)}
@@ -99,7 +109,9 @@ const { applyHref = "/recruit/apply" } = Astro.props;
   padding-left:1.1rem;position:relative}
 .rc-role-b li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:1px;
   background:hsl(var(--accent))}
-.rc-role-a{color:hsl(var(--accent));font-weight:700;text-decoration:none;
+/* 44px tall hit area; the negative margin keeps the list's rhythm */
+.rc-role-a{display:inline-flex;align-items:center;min-height:44px;margin-block:-.75rem;
+  color:hsl(var(--accent));font-weight:700;text-decoration:none;
   text-underline-offset:4px}
 .rc-role-a:hover{text-decoration:underline}
 </style>

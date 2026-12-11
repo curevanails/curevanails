@@ -105,6 +105,11 @@ wrangler secret put AWS_ACCESS_KEY_ID     # SES fallback only
 wrangler secret put AWS_SECRET_ACCESS_KEY # SES fallback only
 ```
 
+`ANALYTICS_SALT` (secret, all three Workers) belongs to the analytics page, not
+to mail; see [`../ADMIN.md`](../ADMIN.md) section 8. Email templates changed in
+R1: see "Automatic transactional sends" in [`EMAIL.md`](EMAIL.md) and the
+owner-run `scripts/email-templates-r1.sql`.
+
 Local dev: copy `.dev.vars.example` → `.dev.vars` and fill in.
 
 ## Admin auth

@@ -28,6 +28,8 @@ export const prerender = false;
 import VersionH from "../layouts/VersionH.astro";
 import RoleAccordion from "../components/vh/RoleAccordion.astro";
 import { OPENING_ISO, OPENING_SEASON } from "../data/opening";
+import { TOTAL_OPENINGS } from "../data/roles";
+import { STUDIO, CLAIMS, studioSameAs } from "../data/studio";
 
 /* Google Jobs reads JobPosting and shows these in a dedicated results
    panel — for a studio hiring four roles in one city that is the highest-
@@ -43,7 +45,7 @@ const VALID_THROUGH = OPENING_ISO;
 const JOB_POSTINGS = [
 	{ title: "Nail Technician", openings: 2, description: "Natural-nail work in a waterless studio. We're looking for someone who takes pride in their work, enjoys creating meaningful connections with clients, and wants to grow with a team that's redefining the salon experience. Licensed, or eligible for Utah licensure." },
 	{ title: "Esthetician", openings: 2, description: "Facials and skin therapy delivered reclined, alongside nail care. We're looking for someone who genuinely enjoys helping others feel confident and values a calm, welcoming environment. Licensed, or eligible for Utah licensure." },
-	{ title: "Lash & Brow Specialist", openings: 1, description: "Lash and brow work for a studio that favours natural enhancement. Patient, reliable and detail-oriented, committed to delivering a thoughtful experience. Licensed, or eligible for Utah licensure." },
+	{ title: "Lash & Brow Specialist", openings: 1, description: "Lash and brow work for a studio that favors natural enhancement. Patient, reliable and detail-oriented, committed to delivering a thoughtful experience. Licensed, or eligible for Utah licensure." },
 	{ title: "Cosmetologist", openings: 1, description: "A generalist role in a wellness-focused studio. We're looking for someone who enjoys working with people, embraces learning new techniques, and wants to help shape the culture as we open. Licensed, or eligible for Utah licensure." },
 ].map((r) => ({
 	"@context": "https://schema.org",
@@ -57,18 +59,21 @@ const JOB_POSTINGS = [
 	directApply: true,
 	hiringOrganization: {
 		"@type": "Organization",
-		name: "Cure Và",
-		sameAs: "https://curevanails.com",
+		name: STUDIO.name,
+		...(studioSameAs().length ? { sameAs: studioSameAs() } : {}),
 		logo: "https://curevanails.com/og.jpg",
 	},
 	jobLocation: {
 		"@type": "Place",
 		address: {
 			"@type": "PostalAddress",
-			streetAddress: "Legacy Village",
-			addressLocality: "Sugar House",
-			addressRegion: "UT",
-			addressCountry: "US",
+			streetAddress: [STUDIO.address.venue, STUDIO.address.street, STUDIO.address.suite]
+				.filter(Boolean)
+				.join(", "),
+			addressLocality: STUDIO.address.locality,
+			addressRegion: STUDIO.address.region,
+			...(STUDIO.address.postalCode ? { postalCode: STUDIO.address.postalCode } : {}),
+			addressCountry: STUDIO.address.country,
 		},
 	},
 	applicantLocationRequirements: { "@type": "Country", name: "US" },
@@ -92,23 +97,24 @@ const JOB_POSTINGS = [
 <!-- ══ hero ══════════════════════════════════════════════════════════ -->
 <section class="sec sec--first on-light" id="team" aria-labelledby="teamH">
   <div class="wrap">
-    <span class="eyebrow" data-r="fade">Careers at Cure Và · Opening in Sugar House · {OPENING_SEASON}</span>
+    <span class="eyebrow" data-r="fade">Careers · Sugar House · {OPENING_SEASON}</span>
     <h1 class="h-lg rc-h1" id="teamH" data-r style="--d:60ms">Come build something <em>unique.</em></h1>
 
+    {/* The calls to action sit under the lede, in the same column as the
+        heading — at 1440 they used to float in a right-hand column, cut off
+        from the sentence they act on. */}
     <div class="rc-top">
-      <div>
-        <p class="lede" data-r="fade" style="--d:120ms">We&rsquo;re creating a different kind of
-          nail &amp; skin care spa — a thoughtful place for guests and professionals alike.</p>
-        <p class="rc-chips" data-r="fade" style="--d:180ms">
-          <span class="badge badge--outline">Nail Technicians</span>
-          <span class="badge badge--outline">Estheticians</span>
-          <span class="badge badge--outline">Lash &amp; Brow Specialists</span>
-          <span class="badge badge--outline">Cosmetologists</span>
-        </p>
-      </div>
+      <p class="lede" data-r="fade" style="--d:120ms">We&rsquo;re creating a different kind of
+        nail &amp; skin care spa — a thoughtful place for guests and professionals alike.</p>
+      <p class="rc-chips" data-r="fade" style="--d:180ms">
+        <span class="badge badge--outline">Nail Technicians</span>
+        <span class="badge badge--outline">Estheticians</span>
+        <span class="badge badge--outline">Lash &amp; Brow Specialists</span>
+        <span class="badge badge--outline">Cosmetologists</span>
+      </p>
       <div class="rc-cta" data-r="fade" style="--d:240ms">
         <a class="btn btn--lg" href="/recruit/apply" data-mag>Apply now</a>
-        <a class="btn btn--outline btn--lg" href="/recruit/apply" data-mag>Join our talent list</a>
+        <a class="btn btn--outline btn--lg" href="#roles" data-mag>See the open roles</a>
       </div>
     </div>
 
@@ -120,11 +126,9 @@ const JOB_POSTINGS = [
 </section>
 
 <!-- ══ why we exist ══════════════════════════════════════════════════ -->
-<section class="sec" id="why-we-exist" aria-labelledby="whyExistH">
-  <span class="ix" aria-hidden="true">01</span>
+<section class="sec sec--lead on-olive" id="why-we-exist" aria-labelledby="whyExistH">
   <div class="wrap rc-split">
     <div>
-      <span class="eyebrow" data-r="fade">Why we exist</span>
       <h2 class="h-lg rc-why-h" id="whyExistH" data-r style="--d:60ms">Built for the people who
         <em>do the work.</em></h2>
     </div>
@@ -144,10 +148,8 @@ const JOB_POSTINGS = [
 
 <!-- ══ why grow with us ══════════════════════════════════════════════ -->
 <section class="sec sec--tight on-light" id="why" aria-labelledby="whyH">
-  <span class="ix" aria-hidden="true">04</span>
   <div class="wrap">
     <div class="head">
-      <span class="eyebrow" data-r="fade">Why grow with us?</span>
       <h2 class="h-lg" id="whyH" data-r style="--d:60ms">A studio built for
         <em>the people in it</em></h2>
     </div>
@@ -174,6 +176,7 @@ const JOB_POSTINGS = [
 </section>
 
 <!-- ══ pull quote ════════════════════════════════════════════════════ -->
+{CLAIMS.anonQuote && (
 <section class="sec sec--tight" aria-label="From a founding nail artist">
   <div class="wrap rc-quote">
     <blockquote class="h-md rc-pull" data-r>&ldquo;I&rsquo;ve worked in salons for twelve years.
@@ -182,23 +185,25 @@ const JOB_POSTINGS = [
     <p class="mono rc-who" data-r="fade" style="--d:120ms">A founding nail artist · On joining early</p>
   </div>
 </section>
+)}
 
 <!-- ══ open roles ════════════════════════════════════════════════════ -->
 <section class="sec on-light" id="roles" aria-labelledby="rolesH">
-  <span class="ix" aria-hidden="true">05</span>
   <div class="wrap">
     <div class="head">
-      <span class="eyebrow" data-r="fade">Who we&rsquo;re hiring</span>
       <h2 class="h-lg" id="rolesH" data-r style="--d:60ms">Four roles, opening
         <em>{OPENING_SEASON}</em></h2>
-      <p class="lede" data-r="fade" style="--d:120ms">Six founding-team openings in Sugar House.
+      <p class="lede" data-r="fade" style="--d:120ms">{TOTAL_OPENINGS} founding-team openings in Sugar House.
         We&rsquo;d love to connect early.</p>
     </div>
 
     <RoleAccordion />
 
-    <p class="rc-note" data-r="fade">Not quite your title but this feels like your kind of place?
-      Tell us anyway — we&rsquo;d love to meet you.</p>
+    <div class="rc-close" data-r="fade">
+      <p class="rc-note">Not quite your title but this feels like your kind of place?
+        Tell us anyway — we&rsquo;d love to meet you.</p>
+      <a class="btn" href="/recruit/apply" data-mag>Apply now</a>
+    </div>
   </div>
 </section>
 
@@ -210,14 +215,12 @@ const JOB_POSTINGS = [
    is a token, so both grounds come free. See design/version-h/GUIDE.md §2.
    ═══════════════════════════════════════════════════════════════════════ */
 .rc-h1{margin-top:.9rem;max-width:16ch}
-.rc-top{display:grid;gap:2rem;margin-top:2rem}
-@media (min-width:960px){
-  .rc-top{grid-template-columns:1.05fr .95fr;gap:3rem;align-items:end}
-  .rc-cta{justify-content:flex-end}
-}
+.rc-top{margin-top:2rem;max-width:44rem}
 .rc-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.4rem}
-.rc-cta{display:flex;flex-wrap:wrap;gap:.8rem}
+.rc-cta{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem}
 .rc-band{margin-top:clamp(2.4rem,5vw,3.4rem);box-shadow:var(--sh)}
+/* a 16:9 film band is a 125px strip on a phone: the room needs more height */
+@media (max-width:639px){.rc-band.fr{aspect-ratio:4/3;height:auto}}
 
 /* the statement paragraph — Fraunces at reading size, the one place on
    this page where body copy takes the editorial face */
@@ -232,15 +235,25 @@ const JOB_POSTINGS = [
   font-variation-settings:"opsz" 144,"SOFT" 12,"WONK" 0;
   font-size:clamp(1.5rem,2.7vw,2.25rem);line-height:1.34;letter-spacing:-.02em;
   color:hsl(var(--foreground));text-wrap:pretty}
+/* three paragraphs of display-size type ran six lines each beside the
+   heading; at desktop the statement reads at a large-body size instead */
+@media (min-width:960px){.rc-statement{font-size:1.6rem;line-height:1.45}}
 .rc-statement em{color:hsl(var(--accent))}
 /* The three paragraphs are one statement, so the gap is set in `em` — it grows
    with the type instead of pinching as the clamp opens up on a wide screen. */
 .rc-statement + .rc-statement{margin-top:.72em}
 
-.rc-grid{display:grid;gap:1rem}
+/* Three equal reasons, so a ruled list, not three shadowed cards: the
+   cards were a stock 3-up grid whose 15px titles dropped straight off a
+   62px heading. A hairline and a Fraunces title carry the grouping. */
+.rc-grid{display:grid;gap:clamp(1.6rem,3vw,2.4rem)}
 @media (min-width:820px){.rc-grid{grid-template-columns:repeat(3,1fr)}}
-/* .card gives ground, corner and ink — elevation belongs to the usage */
-.rc-card{align-content:start;box-shadow:inset 0 0 0 1px var(--border-hairline-2),var(--sh)}
+.rc-card.card{background:none;box-shadow:none;border-radius:0;padding:1.4rem 0 0;
+  border-top:1px solid var(--border-hairline);align-content:start}
+.rc-card .card-header,.rc-card .card-content{padding:0}
+.rc-card .card-title{font-family:Fraunces,"Iowan Old Style",Georgia,serif;font-weight:300;
+  font-size:clamp(1.35rem,2vw,1.6rem);letter-spacing:-.02em;line-height:1.15}
+.rc-card .card-description{margin-top:.7rem;font-size:.95rem;line-height:1.6;max-width:38ch}
 
 .rc-quote{max-width:60rem;margin-inline:auto;text-align:center}
 .rc-pull{margin:0;font-family:Fraunces,"Iowan Old Style",Georgia,serif;font-weight:300;
@@ -249,7 +262,10 @@ const JOB_POSTINGS = [
 .rc-pull em{color:hsl(var(--accent))}
 .rc-who{margin-top:1.6rem}
 
-.rc-note{margin-top:2.2rem;font-size:.92rem;color:hsl(var(--muted-foreground))}
+.rc-close{display:flex;flex-wrap:wrap;gap:1rem 2rem;align-items:center;justify-content:space-between;
+  margin-top:clamp(2.4rem,4vw,3.2rem);padding-top:clamp(1.6rem,3vw,2.2rem);
+  border-top:1px solid var(--border-hairline)}
+.rc-note{margin:0;font-size:.95rem;color:hsl(var(--muted-foreground));max-width:48ch}
 
 </style>
 
