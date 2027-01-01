@@ -55,6 +55,8 @@ npx playwright install chromium
 | `e2e/helpers.ts` | Shared fixtures, selectors, `fillApplication()`, `devVar()` |
 | `e2e/recruit-apply.spec.ts` | The Hiring Form UI + `POST /api/recruit` |
 | `e2e/admin.spec.ts` | Auth gate, dashboard widgets, recruit pipeline, `/admin/file`, `/admin/update`, the email dashboard's pages |
+| `e2e/site-stats.spec.ts` | The stats script tag: on public pages once, not on admin login or unsubscribe, silent on localhost |
+| `e2e/fixtures/nyss-sites-1.js` | Copy of the released stats script, so tests never reach the live collector |
 | `e2e/global-teardown.ts` | Deletes the rows real-API tests insert |
 
 ### What each spec proves

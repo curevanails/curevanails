@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENING, OPENING_DAY, showCountdown } from "../src/data/opening";
+import { blockCollector } from "./helpers";
 
 /**
  * Version-H design-system E2E — the DISPLAY suite.
@@ -136,6 +137,8 @@ async function settledStyle(page: Page, selector: string, props: string[]) {
 		{ selector, props },
 	);
 }
+
+test.beforeEach(({ context }) => blockCollector(context));
 
 /* ═══════════════════════════════════════════════════════════════════════
    1 · Every page, both viewports — the sweep

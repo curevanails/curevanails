@@ -28,6 +28,7 @@ import runtimeUrl from "../../design/version-h/js/runtime.js?url";
 import WaitlistForm from "../components/vh/WaitlistForm.astro";
 import CursorGround from "../components/vh/CursorGround.astro";
 import Seo from "../components/vh/Seo.astro";
+import SiteStats from "../components/SiteStats.astro";
 import {
 	OPENING,
 	OPENING_ISO,
@@ -99,8 +100,9 @@ const countdown = showCountdown();
   },
 })} />
 
-<!-- The only external request this system makes. Guard it: a second one is
-     a regression, not a feature. -->
+<!-- The one external request the design system makes; SiteStats (below) is
+     the only other one added site-wide. Guard it: another one is a regression,
+     not a feature. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Manrope:wght@300..800&display=swap">
@@ -255,6 +257,7 @@ html.ask-open{overflow:hidden}
 .ask-opt b{font-size:.98rem;font-weight:700;color:hsl(var(--foreground))}
 .ask-opt span{font-size:.82rem;line-height:1.5;color:hsl(var(--muted-foreground))}
 </style>
+<SiteStats />
 </head>
 <body>
 
