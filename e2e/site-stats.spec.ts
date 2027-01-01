@@ -6,7 +6,7 @@ import { COLLECTOR } from "./helpers";
  * The stats and error-log script (src/components/SiteStats.astro). The collector is never reached: its
  * script is answered from a copy of the released file, and anything else sent to it is caught here.
  */
-const SCRIPT = readFileSync(new URL("./fixtures/nyss-sites-1.js", import.meta.url));
+const SCRIPT = readFileSync(new URL("./fixtures/nyss-sites-2.js", import.meta.url));
 const TAG = 'script[src^="https://collect.nyss.solutions/"]';
 
 let sent: string[] = [];
@@ -15,7 +15,7 @@ test.beforeEach(async ({ context }) => {
 	sent = [];
 	await context.route(COLLECTOR, (route) => {
 		const request = route.request();
-		if (request.method() === "GET" && request.url().endsWith("/t/1.js")) {
+		if (request.method() === "GET" && request.url().endsWith("/t/2.js")) {
 			return route.fulfill({
 				body: SCRIPT,
 				contentType: "text/javascript",
