@@ -39,6 +39,7 @@ import "../styles/version-h-content.css";
 import "../styles/version-h-mobile.css";
 import runtimeUrl from "../../design/version-h/js/runtime.js?url";
 import CursorGround from "../components/vh/CursorGround.astro";
+import SiteStats from "../components/SiteStats.astro";
 import { OPENING_SEASON } from "../data/opening";
 
 interface Props {
@@ -143,8 +144,9 @@ const NAV = [
 		<meta name="color-scheme" content="dark" />
 		<title>{fullTitle}</title>
 
-		<!-- The only external request this system makes. Guard it: a second
-		     one is a regression, not a feature. -->
+		<!-- The one external request the design system makes; SiteStats (below)
+		     is the only other one added site-wide. Guard it: another one is a
+		     regression, not a feature. -->
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Manrope:wght@300..800&display=swap" />
@@ -167,6 +169,7 @@ const NAV = [
 		<meta property="og:locale" content="en_US" />
 
 		<EmDashHead page={pageCtx} />
+		<SiteStats />
 	</head>
 	<body>
 		<EmDashBodyStart page={pageCtx} />

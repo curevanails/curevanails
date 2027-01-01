@@ -9,6 +9,7 @@ import {
 	fillApplication,
 	futureMonth,
 	submitApplication,
+	blockCollector,
 } from "./helpers";
 
 /**
@@ -43,6 +44,7 @@ const REQUIRED_GROUPS = [
 let pageErrors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
+	await blockCollector(page.context());
 	pageErrors = [];
 	page.on("pageerror", (err) => pageErrors.push(err.message));
 	await page.goto(APPLY_URL);

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 /**
@@ -11,6 +11,14 @@ import { readFileSync } from "node:fs";
  */
 
 export const APPLY_URL = "/recruit/apply";
+
+/** Every request to the stats collector (SiteStats.astro), script and posts alike. */
+export const COLLECTOR = "https://collect.nyss.solutions/**";
+
+/** The public pages carry the stats script; no test may reach the live collector. */
+export async function blockCollector(context: BrowserContext): Promise<void> {
+	await context.route(COLLECTOR, (route) => route.abort());
+}
 
 /**
  * Every real-API row we insert carries this surname so teardown can find it.

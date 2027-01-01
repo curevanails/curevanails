@@ -39,7 +39,8 @@ jobs:
 
   e2e:
     name: E2E (Playwright)
-    runs-on: ubuntu-latest
+    # ubuntu-latest is now 26.04, which this Playwright version has no browsers for.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
 
